@@ -1,0 +1,10 @@
+# >>> REPOSITORY FIGLIE E FILE DI SERVIZIO (generato da BAT\GIT_REPOSITORY.ps1 dal catalogo: non modificare a mano) >>>
+*.mdb
+*.accdb
+*.ldb
+*.laccdb
+**/MASTER_PLAN*.html
+*.sublime-workspace
+target/
+LOG/
+# <<< REPOSITORY FIGLIE E FILE DI SERVIZIO <<<
