@@ -8,7 +8,7 @@ Stato: **spiegazione provvisoria** (2026-12-12), da confermare.
 
 ## Come si usa
 - **Quando:** quando una libreria esterna serve a più progetti. Se serve a uno solo, il wrapper sta dentro quel progetto. `02_BASE` resta per il **nostro** codice comune; `96_LIB` per il codice che **parla con librerie di terzi**.
-- **Un crate per libreria:** micro `96_XXXX` (4 caratteri, nel catalogo), crate `lib_xxxx`, per esempio `96_LIB\96_SQLI` -> `lib_sqli`. Si crea con `BAT\NUOVO_MICRO.ps1 -Codice SQLI -Livello 96 -Padre LIB -Nome "..."`.
+- **Un crate per libreria:** micro `96_XXXX` (3 o 4 caratteri, nel catalogo), crate `lib_xxxx`, per esempio `96_LIB\96_SQLI` -> `lib_sqli`. Si crea con `BAT\NUOVO_MICRO.ps1 -Codice SQLI -Livello 96 -Padre LIB -Nome "..."`.
 - **Dipendenze:** un crate `lib_*` dipende solo dalla libreria esterna e da `02_BASE` (`base_err`, `base_log`). **Non dipende mai da un progetto** (04-09). I progetti e `02_BASE` lo usano come dipendenza del workspace; si aggiunge al master (`99_MASTER`) solo se il progetto scelto dal cliente lo richiede.
 - **Cosa contiene un crate:** il wrapper, i test che lo provano, e nel `CLAUDE.md` del micro: nome e versione della libreria esterna, dove si trova la DLL, licenza.
 - **Niente copie di codice di terzi:** si usa la dipendenza (Cargo) o si indica dove sta la DLL; non si incolla il codice altrui.
