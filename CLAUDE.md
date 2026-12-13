@@ -15,3 +15,8 @@ Stato: **spiegazione provvisoria** (2026-12-12), da confermare.
 
 ## Perché 96
 I livelli **96-99 sono crate di servizio**, con una loro logica, e stanno in fondo: `96_LIB` librerie, `97_REGOLE` regole, `98_TARGET` build, `99_MASTER` consegna. I livelli 10-95 restano liberi per altri progetti.
+
+## Librerie esterne in sola lettura: `egui_custom` (regola dell'utente, 2026-12-13)
+- `C:\CASA\RUST_GIACOMO\egui_custom` **non va MAI pushata** da questo progetto: niente `git push`, niente commit, niente branch, issue o modifiche ai suoi file. Si legge soltanto. Le regole del suo `CLAUDE.md` (issue, branch, `close-branch.sh`) valgono per chi la sviluppa, **non** per il lavoro in `RUST_PROJECT`.
+- Non entra in nessuna repository `RUST_...`: non si copia dentro l'albero; i crate la usano solo come dipendenza Cargo (`path` o git).
+- **Aggiornamenti:** quando l'utente la aggiorna, si confronta l'ultimo commit letto (scritto in `EGUI_CUSTOM.md`) con quello nuovo (`git -C <cartella> log --oneline <vecchio>..HEAD` e le pagine `docs\` cambiate); si aggiornano la scheda `EGUI_CUSTOM.md` (commit letto, componenti nuovi o cambiati) e, se servono, i crate che la usano; poi si rigenera il master plan.
