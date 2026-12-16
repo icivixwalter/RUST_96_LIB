@@ -16,7 +16,7 @@ Stato: **studiata, non ancora usata** da nessun crate del progetto (la scelta de
 | Documenti | indice `docs\README.md`, una pagina per area (elenco sotto); regole della libreria nel suo `CLAUDE.md` |
 
 ## Come si usa nel progetto (proposta)
-- **Non si copia il codice** (regola d'oro 4 e `96_LIB\CLAUDE.md`): si usa come dipendenza Cargo, dalla cartella locale (`path`) o da git.
+- **Non si copia il codice** (regola d'oro 4 e `97_REGOLE\LIB.md`): si usa come dipendenza Cargo, dalla cartella locale (`path`) o da git.
 - Se serve a più micro, si avvolge in un crate di servizio `96_LIB\96_EGUI` -> `lib_egui` (codice `EGUI` da mettere nel catalogo), che dipende solo da `egui_custom` e da `02_BASE`; i micro usano `lib_egui`.
 - Le regole della libreria sono vicine alle nostre: Clippy `pedantic` + `nursery` in negazione, niente `unwrap`/`expect`/`panic` fuori dai test (regola d'oro 5).
 - Il salvataggio dei dati (`Backend<T>`): in memoria, file JSON, **SeaORM con SQLite** (feature `sea_orm`, tocca la decisione **D2** e `97_REGOLE\SQLITE.md`), client REST.
