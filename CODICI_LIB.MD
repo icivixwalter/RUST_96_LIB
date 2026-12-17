@@ -1,6 +1,6 @@
 # CODICI_LIB - Librerie di servizio: wrapper di librerie esterne e DLL
 
-> GENERATO da BAT\GENERA_RACCORDI.ps1 il 2026-12-13 dal catalogo 03_CODICI\CODICI.csv. Non modificare a mano: si cambia il csv e si rigenera.
+> GENERATO da BAT\GENERA_RACCORDI.ps1 il 2026-12-17 dal catalogo 03_CODICI\CODICI.csv. Non modificare a mano: si cambia il csv e si rigenera.
 
 | Campo | Valore |
 |---|---|

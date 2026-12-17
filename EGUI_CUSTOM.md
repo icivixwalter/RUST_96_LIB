@@ -1,7 +1,7 @@
 # EGUI_CUSTOM - libreria di componenti grafici (egui)
 
 Scheda della libreria esterna da cui si **prelevano i componenti** per l'interfaccia dei micro. Aggiornata: 2026-12-13.
-Stato: **studiata, non ancora usata** da nessun crate del progetto (la scelta dell'interfaccia è la decisione aperta **D6**: questa libreria è la candidata, in modo provvisorio).
+Stato: **adottata** (decisione **D6** dell'utente, 2026-12-17): la usano il master (`99_MASTER\master`) e il micro pilota `04_CASA\04_TARI` (con la feature `sea_orm`, `97_REGOLE\SQLITE.md`). **Dipendenza diretta** dalla cartella locale (`path`), senza il crate `lib_egui`: si crea solo se servirà un adattatore comune.
 
 **Sola lettura: questa libreria non va MAI pushata** (né commit né modifiche da `RUST_PROJECT`). Quando l'utente la aggiorna, si confrontano i commit dal `416d7520` in poi e si aggiorna questa scheda: regola in `96_LIB\CLAUDE.md`.
 
