@@ -77,6 +77,8 @@ pub struct EsploraSqlite {
     righe: Vec<Vec<Option<String>>>,
     /// Vero se la tabella ha più di [`MAX_RIGHE`] righe e ne sono state lette solo le prime.
     tagliata: bool,
+    /// Cresce a ogni tabella letta: la griglia ricalcola filtri e ordine.
+    versione: u64,
 }
 
 impl EsploraSqlite {
@@ -116,6 +118,7 @@ impl EsploraSqlite {
             colonne: Vec::new(),
             righe: Vec::new(),
             tagliata: false,
+            versione: 0,
         };
         esplora.tabelle = esplora
             .testi(
@@ -216,7 +219,44 @@ impl EsploraSqlite {
         self.colonne = colonne;
         self.righe = righe;
         self.scelta = Some(indice);
+        self.versione += 1;
         Ok(())
+    }
+
+    /// Apre `file` sulla sola tabella `nome` (per le griglie di una form). Errore se il file o la tabella mancano.
+    pub fn apri_tabella(file: &Path, nome: &str) -> Risultato<Self> {
+        let mut esplora = Self::apri(file)?;
+        esplora.tabelle.retain(|t| t == nome);
+        esplora.scelta = None;
+        esplora.colonne.clear();
+        esplora.righe.clear();
+        if esplora.tabelle.is_empty() {
+            return Err(Errore::nuovo(
+                "lib_egui::sqlite::apri_tabella #01#",
+                format!(
+                    "tabella {nome} non trovata in {}: si copia con SERVIZI > AGGIORNA SQLITE",
+                    file.display()
+                ),
+            ));
+        }
+        esplora.scegli(0)?;
+        Ok(esplora)
+    }
+
+    /// Apre `file` come [`Self::apri`], ma tiene solo le tabelle che cominciano con `prefisso` (per esempio
+    /// `05_ANAG_`: le tabelle di un micro nel database del suo macro, regola 6.4).
+    ///
+    /// Errore se il file manca o non è un database SQLite.
+    pub fn apri_con_prefisso(file: &Path, prefisso: &str) -> Risultato<Self> {
+        let mut esplora = Self::apri(file)?;
+        esplora.tabelle.retain(|t| t.starts_with(prefisso));
+        esplora.scelta = None;
+        esplora.colonne.clear();
+        esplora.righe.clear();
+        if !esplora.tabelle.is_empty() {
+            esplora.scegli(0)?;
+        }
+        Ok(esplora)
     }
 
     /// Esegue una query che restituisce una colonna `testo` e ne raccoglie i valori.
@@ -269,6 +309,25 @@ impl DatiGriglia for EsploraSqlite {
             "lib_egui::sqlite::elimina #01#",
             "Esplora SQLite è in sola lettura: i record si eliminano nella finestra del micro",
         ))
+    }
+
+    fn nome(&self) -> String {
+        self.scelta
+            .and_then(|i| self.tabelle.get(i))
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    fn sola_lettura(&self) -> Option<String> {
+        Some(
+            "Access è il proprietario dei dati; SQLite è una copia per le prove, si aggiorna con \
+             SERVIZI > AGGIORNA SQLITE (regola 6.2.1)"
+                .to_owned(),
+        )
+    }
+
+    fn versione(&self) -> u64 {
+        self.versione
     }
 }
 
@@ -338,5 +397,23 @@ mod test {
         assert_eq!(e.righe(), 2, "niente è cambiato");
         assert!(EsploraSqlite::apri(&file.with_file_name("manca.sqlite")).is_err());
         assert_eq!(elenca_database(file.parent().unwrap()), [file.clone()]);
+    }
+
+    #[test]
+    fn solo_le_tabelle_del_micro() {
+        let file = database_di_prova("prefisso");
+        let e = EsploraSqlite::apri_con_prefisso(&file, "99_PROV_TB02").unwrap();
+        assert_eq!(e.tabelle(), ["99_PROV_TB02_VUOTA"]);
+        assert_eq!(
+            e.nome(),
+            "99_PROV_TB02_VUOTA",
+            "il nome della tabella tiene le sue viste"
+        );
+        assert!(
+            e.sola_lettura().is_some(),
+            "Access è il proprietario: sola lettura"
+        );
+        let vuoto = EsploraSqlite::apri_con_prefisso(&file, "05_ANAG_").unwrap();
+        assert!(vuoto.tabelle().is_empty(), "un micro senza tabelle copiate");
     }
 }

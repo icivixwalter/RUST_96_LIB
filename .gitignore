@@ -8,4 +8,7 @@ MDB/
 *.sublime-workspace
 target/
 LOG/
+*.exe
+*.pdb
+*.sqlite
 # <<< REPOSITORY FIGLIE E FILE DI SERVIZIO <<<

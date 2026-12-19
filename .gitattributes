@@ -1,0 +1,27 @@
+# >>> ATTRIBUTI COMUNI (generato da BAT\GIT_REPOSITORY.ps1: non modificare a mano) >>>
+* text=auto
+*.rs text eol=lf
+*.toml text eol=lf
+*.md text eol=lf
+*.MD text eol=lf
+*.csv text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.png binary
+*.ico binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.bmp binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+*.pdf binary
+*.mdb binary
+*.accdb binary
+*.sqlite binary
+*.7z binary
+*.zip binary
+# <<< ATTRIBUTI COMUNI <<<
