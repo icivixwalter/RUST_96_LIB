@@ -1,0 +1,27 @@
+[package]
+name = "lib_egui"
+description = "Interfaccia comune egui: griglia con navigatore, schede, barra spostabile"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[package.metadata.msys]
+livello = "96"
+codice = "EGUI"
+
+[lints]
+workspace = true
+
+[features]
+# salvataggio dei micro con il backend SQLite (SeaORM) di egui_custom (97_REGOLE\REGOLE.md, capitolo 6 SQLITE)
+sea_orm = ["egui_custom/sea_orm", "dep:sea-orm", "dep:tokio"]
+
+[dependencies]
+base_err = { path = "../../02_BASE/base_err" }
+# libreria esterna in sola lettura (mai push: 97_REGOLE\REGOLE.md, capitolo 7 LIB): la usa SOLO questo crate, gli altri passano da qui
+egui_custom = { path = "../../../RUST_GIACOMO/egui_custom/egui_custom" }
+eframe = "0.38"
+# solo con la feature sea_orm: Esplora SQLite (src\sqlite.rs), stesse versioni di 04_TARI
+sea-orm = { version = "2", features = ["sqlx-sqlite", "runtime-tokio-rustls"], optional = true }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"], optional = true }
