@@ -1,11 +1,7 @@
 //! **Form principale come le maschere di Access**, valida per tutti i progetti e i micro (regola 3.8.13):
 //!
 //! ```text
-//!  [            GESTIONE 05_COND            ]  <- banda gialla del titolo
-//!  GESTIONI >> [....▾]  ATTIVITA [....▾]  FUNZIONI [....▾]  STAMPE [....▾]
-//!  | 01 GESTIONE GIURIDICA COND | 02 ESERCIZI |            <- pagine (tab control)
-//!     | PARAMETRI CONDOMINIALI | ANAGRAFICA |               <- sotto-pagine
-//!     [        GESTIONE CONDOMINI E ESERCIZI        ]       <- banda verde del gruppo
+//!  menu ad albero:  05_COND > 01 GESTIONE GIURIDICA COND > PARAMETRI CONDOMINIALI   <- pagina e sotto-pagina
 //!     CONDOMINI                 (griglia padre)
 //!     ESERCIZI DEL CONDOMINIO   (griglia figlia: solo le righe del condominio scelto sopra)
 //! ```
@@ -16,27 +12,32 @@
 //! `CampoPadre` nel record corrente del padre. I dati sono le tabelle SQLite del macro, in sola lettura finché
 //! Access è il proprietario (regola 6.2.3). Colori chiari o scuri da [`crate::colori`].
 //!
+//! **Semplificata il 2026-12-20 (utente):** niente banda gialla del titolo, niente caselle GESTIONI >>, ATTIVITA,
+//! FUNZIONI, STAMPE (sono il menu e le categorie della ricerca generale in alto), niente banda verde del gruppo e
+//! niente linguette di pagine e sotto-pagine: pagine e sotto-pagine sono **voci del menu ad albero** di chi chiama
+//! ([`indice`] le elenca con il gruppo, [`StatoForm::vai`] apre quella scelta), la posizione e il gruppo li mostra
+//! la casella della ricerca generale. La form disegna solo le griglie.
+//!
 //! | N.    | Label                  | Cosa fa                                                                      |
 //! |-------|------------------------|------------------------------------------------------------------------------|
 //! | 01    | DESCRIZIONE            | la form scritta nel file `FORM.csv`                                          |
 //! | 01_01 | `Riquadro`             | una griglia della form: pagina, sotto-pagina, gruppo, tabella, padre         |
 //! | 01_02 | `leggi_descrizione`    | legge il testo del `FORM.csv` e controlla le righe                           |
 //! | 02    | STATO                  | cosa la form ricorda tra un disegno e l'altro                                |
-//! | 02_01 | `StatoForm`            | titolo, database, riquadri, tabelle aperte, griglie, pagina scelta           |
+//! | 02_01 | `StatoForm`            | database, riquadri, tabelle aperte, griglie, pagina scelta           |
 //! | 02_02 | `StatoForm::da_file`   | prepara la form dal `FORM.csv` (le tabelle si aprono solo quando si vedono)  |
 //! | 02_03 | `pagine`, `sotto_pagine` | elenco delle pagine e delle sotto-pagine, nell'ordine del file             |
 //! | 03    | DISEGNO                | la form a video                                                              |
-//! | 03_01 | `Casella`              | una casella combinata dell'intestazione (ATTIVITA, FUNZIONI, STAMPE)         |
-//! | 03_02 | `mostra`               | titolo, caselle, pagine, sotto-pagine, gruppo e griglie                      |
-//! | 03_03 | `caselle`              | GESTIONI >> (le pagine) e le caselle date da chi chiama                      |
+//! | 01_03 | `indice`               | pagine, sotto-pagine e gruppo di ognuna, per le voci del menu ad albero      |
+//! | 02_04 | `vai`                  | apre la pagina e la sotto-pagina scelte nel menu                             |
+//! | 03_02 | `mostra`               | le griglie della sotto-pagina aperta                                         |
 //! | 03_04 | `griglie`              | le griglie della sotto-pagina, padre e figlie, divise in altezza            |
 
-use crate::colori::{self, ColoriForm};
+use crate::colori::ColoriForm;
 use crate::griglia::{self, DatiGriglia, Sottoinsieme, StatoGriglia};
 use crate::sqlite::EsploraSqlite;
 use base_err::{Errore, Risultato};
-use egui_custom::egui::{self, RichText, Ui, vec2};
-use egui_custom::style::{ButtonVariant, tab_button};
+use egui_custom::egui::{RichText, Ui, vec2};
 use std::path::{Path, PathBuf};
 
 /// Nome del file che descrive la form, nella cartella del macro o del micro.
@@ -136,14 +137,34 @@ pub fn leggi_descrizione(testo: &str) -> Risultato<Vec<Riquadro>> {
     Ok(riquadri)
 }
 
+/// Una pagina della form per il menu ad albero: nome e sotto-pagine, ognuna con il suo gruppo (un solo elemento con
+/// il nome vuoto se la pagina non ha sotto-pagine).
+pub type PaginaIndice = (String, Vec<(String, String)>);
+
+/// 01_03 INDICE: pagine e sotto-pagine nell'ordine del file, con il gruppo della prima griglia di ognuna (per
+/// esempio `GESTIONE CONDOMINI E ESERCIZI`): chi chiama ne fa le voci del menu ad albero.
+#[must_use]
+pub fn indice(riquadri: &[Riquadro]) -> Vec<PaginaIndice> {
+    let mut pagine: Vec<PaginaIndice> = Vec::new();
+    for r in riquadri {
+        if !pagine.iter().any(|(p, _)| *p == r.pagina) {
+            pagine.push((r.pagina.clone(), Vec::new()));
+        }
+        if let Some((_, sotto)) = pagine.iter_mut().find(|(p, _)| *p == r.pagina)
+            && !sotto.iter().any(|(s, _)| *s == r.sotto)
+        {
+            sotto.push((r.sotto.clone(), r.gruppo.clone()));
+        }
+    }
+    pagine
+}
+
 // ============================================================================================================
 // 02 STATO
 // ============================================================================================================
 
 /// 02_01 STATO DELLA FORM: cosa resta tra un disegno e l'altro.
 pub struct StatoForm {
-    /// Titolo nella banda gialla.
-    titolo: String,
     /// Database SQLite del macro.
     database: PathBuf,
     /// Le griglie descritte nel `FORM.csv`.
@@ -159,24 +180,23 @@ pub struct StatoForm {
 }
 
 impl StatoForm {
-    /// 02_02 PREPARA: legge il `FORM.csv` (`descrizione`) della form `titolo` sul database `database`.
+    /// 02_02 PREPARA: legge il `FORM.csv` (`descrizione`) della form sul database `database`.
     /// Errore se il file non si legge o non è scritto bene ([`leggi_descrizione`]).
-    pub fn da_file(titolo: &str, database: &Path, descrizione: &Path) -> Risultato<Self> {
+    pub fn da_file(database: &Path, descrizione: &Path) -> Risultato<Self> {
         let testo = std::fs::read_to_string(descrizione).map_err(|e| {
             Errore::nuovo(
                 "lib_egui::form::da_file #01#",
                 format!("{} non letto: {e}", descrizione.display()),
             )
         })?;
-        Ok(Self::nuova(titolo, database, leggi_descrizione(&testo)?))
+        Ok(Self::nuova(database, leggi_descrizione(&testo)?))
     }
 
     /// 02_02_01 form dai riquadri già letti.
     #[must_use]
-    pub fn nuova(titolo: &str, database: &Path, riquadri: Vec<Riquadro>) -> Self {
+    pub fn nuova(database: &Path, riquadri: Vec<Riquadro>) -> Self {
         let n = riquadri.len();
         Self {
-            titolo: titolo.to_owned(),
             database: database.to_path_buf(),
             riquadri,
             tabelle: (0..n).map(|_| None).collect(),
@@ -222,133 +242,31 @@ impl StatoForm {
             .filter(|i| self.riquadri[*i].pagina == pagina && self.riquadri[*i].sotto == sotto)
             .collect()
     }
+
+    /// 02_04 VAI alla pagina `pagina` e alla sotto-pagina `sotto` (posizioni di [`indice`]), scelte nel menu.
+    pub fn vai(&mut self, pagina: usize, sotto: usize) {
+        self.pagina = pagina;
+        self.sotto = sotto;
+    }
 }
 
 // ============================================================================================================
 // 03 DISEGNO
 // ============================================================================================================
 
-/// 03_01 CASELLA dell'intestazione: etichetta (per esempio `ATTIVITA`) e voci (id restituito, testo mostrato).
-#[derive(Debug, Clone, Default)]
-pub struct Casella {
-    /// Etichetta nel riquadro giallo a sinistra della casella.
-    pub etichetta: String,
-    /// Voci: (id restituito da [`mostra`], testo mostrato).
-    pub voci: Vec<(String, String)>,
+/// 03_02 MOSTRA LA FORM: le griglie della pagina e sotto-pagina aperte (si scelgono nel menu, [`StatoForm::vai`]).
+/// Restituisce l'errore da mostrare nella riga di stato, se c'è.
+pub fn mostra(ui: &mut Ui, stato: &mut StatoForm) -> Option<Errore> {
+    griglie(ui, stato)
 }
 
-/// 03_02 MOSTRA LA FORM. Restituisce l'id della voce scelta in una delle `caselle` (chi chiama la apre) e
-/// l'errore da mostrare nella riga di stato, se c'è.
-pub fn mostra(
-    ui: &mut Ui,
-    stato: &mut StatoForm,
-    caselle: &[Casella],
-) -> (Option<String>, Option<Errore>) {
-    // 03_02_01 titolo nella banda gialla
-    colori::banda_titolo(ui, &stato.titolo);
-    // 03_02_02 caselle GESTIONI >>, ATTIVITA, FUNZIONI, STAMPE
-    let scelta = intestazione(ui, stato, caselle);
-    // 03_02_03 pagine (tab control)
-    let pagine = stato.pagine();
-    ui.horizontal_wrapped(|ui| {
-        for (i, p) in pagine.iter().enumerate() {
-            if tab_button(ui, p, ButtonVariant::Primary, stato.pagina == i).clicked() {
-                stato.pagina = i;
-                stato.sotto = 0;
-            }
-        }
-    });
-    // 03_02_04 sotto-pagine, se la pagina ne ha più di una o una con un nome
-    let pagina = pagine.get(stato.pagina).cloned().unwrap_or_default();
-    let sotto = stato.sotto_pagine(&pagina);
-    if sotto.len() > 1 || sotto.first().is_some_and(|s| !s.is_empty()) {
-        ui.horizontal_wrapped(|ui| {
-            ui.add_space(16.0);
-            for (i, s) in sotto.iter().enumerate() {
-                if ui.selectable_label(stato.sotto == i, s).clicked() {
-                    stato.sotto = i;
-                }
-            }
-        });
-    }
-    ui.separator();
-    // 03_02_05 gruppo e griglie della sotto-pagina
-    let errore = griglie(ui, stato);
-    (scelta, errore)
-}
-
-/// 03_03 CASELLE dell'intestazione: GESTIONI >> elenca le pagine e le sotto-pagine (e ci va), le altre vengono da
-/// chi chiama; restituisce l'id della voce scelta in una delle altre.
-fn intestazione(ui: &mut Ui, stato: &mut StatoForm, caselle: &[Casella]) -> Option<String> {
-    let c = ColoriForm::di(ui);
-    let etichetta = |ui: &mut Ui, testo: &str| {
-        egui::Frame::new()
-            .fill(c.titolo_fondo)
-            .inner_margin(egui::Margin::symmetric(6, 2))
-            .show(ui, |ui| {
-                ui.label(RichText::new(testo).strong().color(c.titolo_testo))
-            });
-    };
-    let mut scelta = None;
-    ui.horizontal_wrapped(|ui| {
-        // 03_03_01 GESTIONI >>: le pagine e sotto-pagine della form
-        etichetta(ui, "🗂 GESTIONI >>");
-        let mut vai = None;
-        egui::ComboBox::from_id_salt(("form_gestioni", &stato.titolo))
-            .selected_text("")
-            .width(160.0)
-            .show_ui(ui, |ui| {
-                for (i, p) in stato.pagine().iter().enumerate() {
-                    for (j, s) in stato.sotto_pagine(p).iter().enumerate() {
-                        let testo = if s.is_empty() {
-                            p.clone()
-                        } else {
-                            format!("{p} › {s}")
-                        };
-                        if ui.selectable_label(false, testo).clicked() {
-                            vai = Some((i, j));
-                        }
-                    }
-                }
-            });
-        if let Some((i, j)) = vai {
-            stato.pagina = i;
-            stato.sotto = j;
-        }
-        // 03_03_02 le altre caselle: la voce scelta torna a chi chiama
-        for casella in caselle {
-            ui.add_space(8.0);
-            etichetta(ui, &casella.etichetta);
-            egui::ComboBox::from_id_salt(("form_casella", &stato.titolo, &casella.etichetta))
-                .selected_text("")
-                .width(160.0)
-                .show_ui(ui, |ui| {
-                    if casella.voci.is_empty() {
-                        ui.label(RichText::new("(nessuna voce ancora)").weak());
-                    }
-                    for (id, testo) in &casella.voci {
-                        if ui.selectable_label(false, testo).clicked() {
-                            scelta = Some(id.clone());
-                        }
-                    }
-                });
-        }
-    });
-    scelta
-}
-
-/// 03_04 GRIGLIE della sotto-pagina scelta: banda del gruppo, poi le griglie una sotto l'altra, divise in
+/// 03_04 GRIGLIE della sotto-pagina scelta: le griglie una sotto l'altra, divise in
 /// altezza; una figlia mostra solo le righe collegate al record corrente del padre.
 fn griglie(ui: &mut Ui, stato: &mut StatoForm) -> Option<Errore> {
     let scelti = stato.riquadri_scelti();
-    let Some(primo) = scelti.first().copied() else {
+    if scelti.is_empty() {
         ui.label("La form non ha griglie: si descrivono nel FORM.csv.");
         return None;
-    };
-    // 03_04_01 banda verde del gruppo
-    let gruppo = stato.riquadri[primo].gruppo.clone();
-    if !gruppo.is_empty() {
-        colori::banda_gruppo(ui, &gruppo);
     }
     // 03_04_02 le tabelle della sotto-pagina si aprono la prima volta che si vedono
     for &i in &scelti {
@@ -429,11 +347,18 @@ mod test {
     fn descrizione_letta() {
         let r = leggi_descrizione(PROVA).unwrap();
         assert_eq!(r.len(), 3);
+        let i = indice(&r);
+        assert_eq!(i.len(), 2);
+        assert_eq!(i[0].1, [("PARAMETRI".to_owned(), "GESTIONE".to_owned())]);
+        assert_eq!(i[1].1, [(String::new(), String::new())]);
         assert_eq!(r[1].campo_padre, "ID_COND");
-        let f = StatoForm::nuova("PROVA", Path::new("x.sqlite"), r);
+        let f = StatoForm::nuova(Path::new("x.sqlite"), r);
         assert_eq!(f.pagine(), ["01 GIUR", "02 ESER"]);
         assert_eq!(f.sotto_pagine("01 GIUR"), ["PARAMETRI"]);
         assert_eq!(f.riquadri_scelti(), [0, 1]);
+        let mut f = f;
+        f.vai(1, 0);
+        assert_eq!(f.riquadri_scelti(), [2]);
     }
 
     #[test]

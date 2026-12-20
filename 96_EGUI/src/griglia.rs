@@ -12,7 +12,11 @@
 //!   ultimo, `>>` **record nuovo vuoto**.
 //! - Clic su una cella: diventa la cella attiva (colore diverso, bordo rosso) e il record corrente (azzurro); se i dati
 //!   si modificano entra in modifica con il testo tutto selezionato (Invio conferma, Esc annulla). Frecce su e giù:
-//!   record precedente e successivo, nella stessa colonna.
+//!   record precedente e successivo, nella stessa colonna. **Frecce destra e sinistra: campo successivo e precedente
+//!   dello stesso record** (dopo l'ultimo campo il record successivo), che resta pronto per la modifica con il testo
+//!   tutto selezionato; dopo che si è scritto nel campo muovono il cursore nel testo (come Access, regola 3.8.10).
+//!   **Fine e Home:** ultimo e primo campo del record; **Ctrl+Fine e Ctrl+Home:** ultimo campo dell'ultimo record e
+//!   primo campo del primo record (stesse condizioni delle frecce).
 //! - Clic sul titolo di una colonna: seleziona la colonna; si trascina su un altro titolo per spostarla.
 //!   Angolo in alto a sinistra: seleziona tutto. Ctrl+C copia la selezione (si incolla in Excel).
 //! - Menu ▾ di ogni colonna: ordina dalla A alla Z e dalla Z alla A (segno rosso sul titolo), filtro di testo anche
@@ -30,8 +34,8 @@ mod stato;
 mod viste;
 
 pub use stato::{
-    CARATTERE_MASSIMO, CARATTERE_MINIMO, Filtro, Selezione, Spostamento, StatoGriglia, VISTA_TUTTO,
-    Verso, Vista,
+    CARATTERE_INIZIALE, CARATTERE_MASSIMO, CARATTERE_MINIMO, Filtro, Selezione, Spostamento,
+    StatoGriglia, VISTA_TUTTO, Verso, Vista,
 };
 pub use viste::imposta_file_viste;
 
@@ -358,6 +362,10 @@ struct Azioni {
     selettore: Option<usize>,
     /// Conferma della modifica in corso.
     conferma: bool,
+    /// Frecce ⇨ (`true`) e ⇦ (`false`): campo successivo o precedente del record.
+    campo: Option<bool>,
+    /// Tasti Fine e Home: (fine, con Ctrl = anche ultimo o primo record).
+    estremo: Option<(bool, bool)>,
     /// Colonna da portare prima di un'altra (trascinamento del titolo): (colonna, davanti a).
     porta: Option<(usize, usize)>,
 }
@@ -393,57 +401,66 @@ pub fn mostra(
             .iter()
             .map(|c| stato.vista.larghezza(*c))
             .sum::<f32>();
-    ScrollArea::horizontal()
+    let mut orizzontale = ScrollArea::horizontal()
         .id_salt((id, "orizzontale"))
         .max_height(altezza_righe)
-        .auto_shrink([false, true])
-        .show(ui, |ui| {
-            ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-            intestazione(
-                ui,
-                id,
-                stato,
-                dati,
-                &titoli,
-                &mostrate,
-                &colori,
-                &font,
-                altezza,
-                &mut azioni,
-            );
-            let mut verticale = ScrollArea::vertical()
-                .id_salt((id, "verticale"))
-                .auto_shrink([false, false])
-                .max_height(altezza_righe - altezza);
-            if stato.scorri {
-                let posizione = if stato.nuovo {
-                    stato.visibili()
-                } else {
-                    stato.corrente
-                };
-                #[allow(clippy::cast_precision_loss)]
-                let offset = posizione as f32 * altezza - altezza_righe / 2.0;
-                verticale = verticale.vertical_scroll_offset(offset.max(0.0));
-                stato.scorri = false;
+        .auto_shrink([false, true]);
+    // dopo ⇦ ⇨ Fine Home la barra orizzontale segue il campo attivo (come la verticale segue il record)
+    if std::mem::take(&mut stato.scorri_cella) {
+        // parte visibile: la larghezza meno la barra verticale, che copre il bordo destro delle celle
+        let vista = ui.available_width() - ui.spacing().scroll.bar_width;
+        let x = stato.scorrimento_per_cella(LARGHEZZA_SELETTORE, vista);
+        orizzontale = orizzontale.horizontal_scroll_offset(x);
+        ui.ctx().request_repaint();
+    }
+    let uscita = orizzontale.show(ui, |ui| {
+        ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+        intestazione(
+            ui,
+            id,
+            stato,
+            dati,
+            &titoli,
+            &mostrate,
+            &colori,
+            &font,
+            altezza,
+            &mut azioni,
+        );
+        let mut verticale = ScrollArea::vertical()
+            .id_salt((id, "verticale"))
+            .auto_shrink([false, false])
+            .max_height(altezza_righe - altezza);
+        if stato.scorri {
+            let posizione = if stato.nuovo {
+                stato.visibili()
+            } else {
+                stato.corrente
+            };
+            #[allow(clippy::cast_precision_loss)]
+            let offset = posizione as f32 * altezza - altezza_righe / 2.0;
+            verticale = verticale.vertical_scroll_offset(offset.max(0.0));
+            stato.scorri = false;
+        }
+        verticale.show_rows(ui, altezza, stato.visibili() + 1, |ui, intervallo| {
+            ui.set_min_width(larghezza_totale);
+            for posizione in intervallo {
+                riga(
+                    ui,
+                    id,
+                    stato,
+                    dati,
+                    &mostrate,
+                    &colori,
+                    &font,
+                    altezza,
+                    posizione,
+                    &mut azioni,
+                );
             }
-            verticale.show_rows(ui, altezza, stato.visibili() + 1, |ui, intervallo| {
-                ui.set_min_width(larghezza_totale);
-                for posizione in intervallo {
-                    riga(
-                        ui,
-                        id,
-                        stato,
-                        dati,
-                        &mostrate,
-                        &colori,
-                        &font,
-                        altezza,
-                        posizione,
-                        &mut azioni,
-                    );
-                }
-            });
         });
+    });
+    stato.scorrimento_x = uscita.state.clamped_offset().x;
     margine(ui, &colori, |ui| {
         ui.push_id((id, "navigatore_basso"), |ui| {
             navigatore(ui, stato, &mut azioni)
@@ -1066,7 +1083,9 @@ fn casella_modifica(
 }
 
 /// Tasti della griglia, quando nessun'altra casella ha il fuoco e nessun menu è aperto: frecce su e giù (record
-/// precedente e successivo nella stessa colonna), Invio (modifica la cella attiva), Ctrl+C (copia la selezione).
+/// precedente e successivo nella stessa colonna), frecce destra e sinistra (campo successivo e precedente del
+/// record, finché nel campo non si è scritto), Fine e Home (ultimo e primo campo del record; con Ctrl della tabella),
+/// Invio (modifica la cella attiva), Ctrl+C (copia la selezione).
 fn tastiera(
     ui: &Ui,
     id: &str,
@@ -1082,14 +1101,37 @@ fn tastiera(
     if stato.cella.is_none() && stato.selezione == Selezione::Nessuna {
         return;
     }
-    let (su, giu, invio, copia) = ui.input(|i| {
+    let (su, giu, destra, sinistra, invio, copia) = ui.input(|i| {
         (
             i.key_pressed(egui::Key::ArrowUp),
             i.key_pressed(egui::Key::ArrowDown),
+            i.key_pressed(egui::Key::ArrowRight),
+            i.key_pressed(egui::Key::ArrowLeft),
             i.key_pressed(egui::Key::Enter),
             i.events.iter().any(|e| matches!(e, egui::Event::Copy)),
         )
     });
+    let (fine, inizio, ctrl) = ui.input(|i| {
+        (
+            i.key_pressed(egui::Key::End),
+            i.key_pressed(egui::Key::Home),
+            i.modifiers.command,
+        )
+    });
+    // ⇦ ⇨ Fine Home cambiano campo se c'è una cella attiva e nel campo non si è scritto (altrimenti muovono il
+    // cursore nel testo)
+    if stato.cella.is_some() && !stato.scritto() {
+        if destra || sinistra {
+            azioni.conferma = stato.modifica.is_some();
+            azioni.campo = Some(destra);
+            return;
+        }
+        if fine || inizio {
+            azioni.conferma = stato.modifica.is_some();
+            azioni.estremo = Some((fine, ctrl));
+            return;
+        }
+    }
     if copia && stato.modifica.is_none() {
         ui.ctx().copy_text(stato.testo_da_copiare(dati));
     }
@@ -1112,6 +1154,8 @@ fn esegui(stato: &mut StatoGriglia, dati: &mut dyn DatiGriglia, azioni: Azioni) 
     let cambia_cella = azioni.cella.is_some()
         || azioni.selettore.is_some()
         || azioni.sposta.is_some()
+        || azioni.campo.is_some()
+        || azioni.estremo.is_some()
         || azioni.nuovo;
     if (azioni.conferma || cambia_cella)
         && let Err(e) = stato.conferma_modifica(dati)
@@ -1119,16 +1163,26 @@ fn esegui(stato: &mut StatoGriglia, dati: &mut dyn DatiGriglia, azioni: Azioni) 
         stato.avviso = Some(e.to_string());
         errore = Some(e);
     }
-    if azioni.cella.is_some()
-        || azioni.selettore.is_some()
-        || azioni.sposta.is_some()
-        || azioni.nuovo
-    {
+    if cambia_cella {
         stato.avviso = None;
     }
     let resta_in_modifica =
         azioni.sposta.is_some() && stato.cella.is_some() && dati.sola_lettura().is_none();
     stato.aggiorna(dati);
+    // ⇦ ⇨: il campo raggiunto resta pronto per la modifica, con il testo tutto selezionato (in sola lettura no)
+    if let Some(avanti) = azioni.campo {
+        stato.campo(avanti);
+        if dati.sola_lettura().is_none() {
+            stato.comincia_modifica(dati);
+        }
+    }
+    // Fine e Home (con Ctrl anche ultimo e primo record): come le frecce, il campo resta pronto per la modifica
+    if let Some((fine, tabella)) = azioni.estremo {
+        stato.campo_estremo(fine, tabella);
+        if dati.sola_lettura().is_none() {
+            stato.comincia_modifica(dati);
+        }
+    }
     if let Some(s) = azioni.sposta {
         stato.sposta(s, stato.visibili());
         if resta_in_modifica && azioni.conferma {

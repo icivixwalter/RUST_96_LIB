@@ -162,6 +162,13 @@ pub struct StatoGriglia {
     pub(super) modifica: Option<String>,
     /// La modifica è appena cominciata: al prossimo disegno il testo si seleziona tutto.
     pub(super) seleziona_testo: bool,
+    /// Valore della cella quando è cominciata la modifica: finché il testo è uguale, le frecce ⇦ ⇨ cambiano campo;
+    /// dopo che si è scritto, muovono il cursore nel testo (come Access).
+    pub(super) originale: Option<String>,
+    /// Al prossimo disegno la griglia scorre in orizzontale fino alla cella attiva (dopo ⇦ ⇨, Fine, Home).
+    pub(super) scorri_cella: bool,
+    /// Scorrimento orizzontale attuale della griglia (letto a ogni disegno): serve a scorrere solo quanto basta.
+    pub(super) scorrimento_x: f32,
     /// Selezione di colonna o di tutto.
     pub selezione: Selezione,
     /// Ordinamento: colonna dei dati e verso.
@@ -199,6 +206,9 @@ impl Default for StatoGriglia {
             cella: None,
             modifica: None,
             seleziona_testo: false,
+            originale: None,
+            scorri_cella: false,
+            scorrimento_x: 0.0,
             selezione: Selezione::Nessuna,
             ordine: None,
             filtri: HashMap::new(),
@@ -372,8 +382,100 @@ impl StatoGriglia {
             self.avviso = Some(format!("Sola lettura: {motivo}"));
             return;
         }
-        self.modifica = Some(dati.cella(riga, colonna));
+        let valore = dati.cella(riga, colonna);
+        self.originale = Some(valore.clone());
+        self.modifica = Some(valore);
         self.seleziona_testo = true;
+    }
+
+    /// Tasti Fine (`fine`) e Home: l'ultimo o il primo campo del record corrente; con `tabella` (Ctrl) anche l'ultimo
+    /// o il primo record, come il foglio dati di Access. La modifica in corso va confermata prima: qui si chiude.
+    pub fn campo_estremo(&mut self, fine: bool, tabella: bool) {
+        let mostrate = self.vista.mostrate();
+        let estremo = if fine {
+            mostrate.last()
+        } else {
+            mostrate.first()
+        };
+        let Some(&colonna) = estremo else {
+            return;
+        };
+        if tabella {
+            let verso = if fine {
+                Spostamento::Ultimo
+            } else {
+                Spostamento::Primo
+            };
+            self.sposta(verso, self.visibili());
+        }
+        self.modifica = None;
+        self.cella = Some(colonna);
+        self.scorri_cella = true;
+    }
+
+    /// Scorrimento orizzontale che mostra la cella attiva (larghezza `vista` della parte visibile): uguale a quello
+    /// attuale se la cella si vede già, altrimenti quanto basta perché entri da destra o da sinistra. `selettore` è
+    /// la larghezza della colonna del selettore, a sinistra delle celle.
+    pub(super) fn scorrimento_per_cella(&self, selettore: f32, vista: f32) -> f32 {
+        let Some(cella) = self.cella else {
+            return self.scorrimento_x;
+        };
+        let mostrate = self.vista.mostrate();
+        let prima: f32 = mostrate
+            .iter()
+            .take_while(|c| **c != cella)
+            .map(|c| self.vista.larghezza(*c))
+            .sum();
+        let (sinistra, destra) = (
+            selettore + prima,
+            selettore + prima + self.vista.larghezza(cella),
+        );
+        if sinistra < self.scorrimento_x + selettore {
+            // fuori a sinistra (o sotto il selettore): la cella comincia al bordo sinistro
+            (sinistra - selettore).max(0.0)
+        } else if destra > self.scorrimento_x + vista {
+            // fuori a destra: la cella finisce al bordo destro
+            destra - vista
+        } else {
+            self.scorrimento_x
+        }
+    }
+
+    /// Nella cella in modifica si è scritto qualcosa (il testo non è più quello di partenza).
+    pub(super) fn scritto(&self) -> bool {
+        self.modifica.is_some() && self.modifica != self.originale
+    }
+
+    /// ⇨ (`avanti`) o ⇦: il campo successivo o precedente del record corrente, fra le colonne che si vedono e
+    /// nel loro ordine; dopo l'ultimo campo il primo del record successivo, prima del primo l'ultimo del precedente
+    /// (come il foglio dati di Access). Senza cella attiva comincia dal primo campo. La modifica in corso va
+    /// confermata prima ([`Self::conferma_modifica`]): qui si chiude.
+    pub fn campo(&mut self, avanti: bool) {
+        let mostrate = self.vista.mostrate();
+        let (Some(&primo), Some(&ultimo)) = (mostrate.first(), mostrate.last()) else {
+            return;
+        };
+        self.modifica = None;
+        self.scorri_cella = true;
+        let posizione = self
+            .cella
+            .and_then(|c| mostrate.iter().position(|m| *m == c));
+        let totale = self.visibili();
+        self.cella = Some(match (posizione, avanti) {
+            (None, _) => primo,
+            (Some(p), true) if p + 1 < mostrate.len() => mostrate[p + 1],
+            (Some(p), false) if p > 0 => mostrate[p - 1],
+            // fine del record: si passa al record vicino, se c'è
+            (Some(_), true) if self.corrente + 1 < totale && !self.nuovo => {
+                self.sposta(Spostamento::Successivo, totale);
+                primo
+            }
+            (Some(_), false) if self.corrente > 0 && !self.nuovo => {
+                self.sposta(Spostamento::Precedente, totale);
+                ultimo
+            }
+            (Some(p), _) => mostrate[p],
+        });
     }
 
     /// Conferma la modifica in corso: scrive il valore nei dati (se è cambiato) e ricalcola l'ordine.
@@ -384,6 +486,7 @@ impl StatoGriglia {
         let (Some(riga), Some(colonna)) = (self.riga_corrente(), self.cella) else {
             return Ok(());
         };
+        self.originale = None;
         if dati.cella(riga, colonna) != testo {
             dati.scrivi(riga, colonna, &testo)?;
             self.cambiato();
@@ -580,6 +683,71 @@ mod test {
         assert_eq!(d.cella(4, 1), "Nuovo nome");
         s.sposta(Spostamento::Primo, s.visibili());
         assert_eq!(s.corrente, 0, "<< torna al primo");
+    }
+
+    #[test]
+    fn frecce_destra_e_sinistra_nei_campi_del_record() {
+        let mut d = GrigliaInMemoria::esempio(3);
+        let mut s = StatoGriglia::default();
+        s.aggiorna(&d);
+        let mostrate = s.vista.mostrate();
+        let n = mostrate.len();
+        s.cella = mostrate.first().copied();
+        s.campo(true);
+        assert_eq!(
+            s.cella,
+            mostrate.get(1).copied(),
+            "⇨: campo successivo dello stesso record"
+        );
+        assert_eq!(s.corrente, 0);
+        s.campo(false);
+        s.campo(false);
+        assert_eq!(
+            s.cella,
+            mostrate.first().copied(),
+            "⇦ sul primo campo del primo record: resta"
+        );
+        s.cella = mostrate.last().copied();
+        s.campo(true);
+        assert_eq!(
+            (s.corrente, s.cella),
+            (1, mostrate.first().copied()),
+            "dopo l'ultimo campo: record successivo"
+        );
+        s.campo(false);
+        assert_eq!(
+            (s.corrente, s.cella),
+            (0, mostrate.get(n - 1).copied()),
+            "prima del primo: record precedente"
+        );
+        // il campo raggiunto si modifica con il testo di partenza: finché non si scrive, le frecce cambiano campo
+        s.comincia_modifica(&d);
+        assert!(!s.scritto());
+        s.modifica = Some("scritto".into());
+        assert!(s.scritto());
+        s.conferma_modifica(&mut d).unwrap();
+        assert!(!s.scritto());
+        // Fine e Home: ultimo e primo campo del record; con Ctrl anche ultimo e primo record
+        s.campo_estremo(true, false);
+        assert_eq!((s.corrente, s.cella), (0, mostrate.last().copied()), "Fine");
+        s.campo_estremo(false, false);
+        assert_eq!(
+            (s.corrente, s.cella),
+            (0, mostrate.first().copied()),
+            "Home"
+        );
+        s.campo_estremo(true, true);
+        assert_eq!(
+            (s.corrente, s.cella),
+            (2, mostrate.last().copied()),
+            "Ctrl+Fine"
+        );
+        s.campo_estremo(false, true);
+        assert_eq!(
+            (s.corrente, s.cella),
+            (0, mostrate.first().copied()),
+            "Ctrl+Home"
+        );
     }
 
     #[test]

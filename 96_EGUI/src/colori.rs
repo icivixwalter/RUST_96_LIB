@@ -6,9 +6,7 @@
 //! | 01    | COLORI                | i colori di una form, chiari o scuri secondo il tema                          |
 //! | 01_01 | `ColoriForm`          | tutti i colori: bande, margini, righe, selezioni, linee, testo                |
 //! | 01_02 | `ColoriForm::di`      | sceglie i colori chiari o scuri dal tema di `ui`                              |
-//! | 02    | BANDE                 | le bande colorate delle form, come le maschere di Access                      |
-//! | 02_01 | `banda_titolo`        | banda gialla del titolo della form (in alto)                                  |
-//! | 02_02 | `banda_gruppo`        | banda verde di un gruppo dentro una pagina                                    |
+//! | 02    | BANDE                 | tolte il 2026-12-20 (utente): titolo e gruppo stanno nella casella della ricerca |
 //! | 03    | TEMA SALVATO          | il tema scelto vale per tutti i programmi: `Config\TEMA.txt`                  |
 //! | 03_01 | `file_tema`           | percorso del file del tema accanto all'eseguibile                             |
 //! | 03_02 | `tema_salvato`        | legge il tema (`scuro` o `chiaro`); `None` se il file non c'è                 |
@@ -21,7 +19,7 @@
 //! [`applica_tema_salvato`].
 
 use base_err::{Errore, Risultato};
-use egui_custom::egui::{self, Color32, Context, RichText, Ui};
+use egui_custom::egui::{self, Color32, Context, Ui};
 use std::path::{Path, PathBuf};
 
 // ============================================================================================================
@@ -108,31 +106,6 @@ impl ColoriForm {
 // ============================================================================================================
 // 02 BANDE
 // ============================================================================================================
-
-/// 02_00 banda colorata larga quanto lo spazio, con il testo al centro (usata da titolo e gruppo).
-fn banda(ui: &mut Ui, testo: &str, fondo: Color32, colore: Color32, grandezza: f32) {
-    egui::Frame::new()
-        .fill(fondo)
-        .inner_margin(egui::Margin::symmetric(8, 4))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.vertical_centered(|ui| {
-                ui.label(RichText::new(testo).size(grandezza).strong().color(colore));
-            });
-        });
-}
-
-/// 02_01 BANDA DEL TITOLO: la banda gialla in alto nella form (per esempio "GESTIONE 05_COND › 05_ANAG").
-pub fn banda_titolo(ui: &mut Ui, testo: &str) {
-    let c = ColoriForm::di(ui);
-    banda(ui, testo, c.titolo_fondo, c.titolo_testo, 18.0);
-}
-
-/// 02_02 BANDA DEL GRUPPO: la banda verde di un gruppo dentro una pagina (per esempio "GESTIONE CONDOMINI").
-pub fn banda_gruppo(ui: &mut Ui, testo: &str) {
-    let c = ColoriForm::di(ui);
-    banda(ui, testo, c.gruppo_fondo, c.gruppo_testo, 15.0);
-}
 
 // ============================================================================================================
 // 03 TEMA SALVATO

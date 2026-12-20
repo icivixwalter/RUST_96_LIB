@@ -1,8 +1,8 @@
 //! Intestazione comune di tutte le finestre (regola 3.8 di `97_REGOLE\REGOLE.md`), sopra le schede:
 //!
-//! 1. **label della posizione**, grande e ben visibile: in quale menu e micro ci si trova
-//!    (`RUST_PROJECT › 05_COND › 05_ANAG`); all'apertura, o dopo aver svuotato la casella del menu, vale
-//!    [`BASE`] (`RUST_PROJECT`);
+//! 1. **titolo e posizione dentro la casella della ricerca** (utente, 2026-12-20), quando è vuota e non si scrive:
+//!    programma, profilo e in quale menu e micro ci si trova (`RUST_PROJECT › 05_COND › 05_ANAG`); all'apertura,
+//!    o dopo aver svuotato la casella del menu, vale [`BASE`] (`RUST_PROJECT`);
 //! 2. **ricerca generale** su tutti i campi delle voci (codice, titolo, descrizione, cartella, ...), per parti di
 //!    parola, combinata con la categoria: TUTTO, MENU, FUNZIONI, STAMPE;
 //! 3. **barra dei pulsanti**: export XLS, PDF, cartella, più i pulsanti propri del micro scelto.
@@ -23,8 +23,10 @@ pub const BASE: &str = "RUST_PROJECT";
 pub const SEPARATORE: &str = " › ";
 /// Massimo di risultati mostrati sotto la ricerca generale.
 const MAX_RISULTATI: usize = 15;
-/// Larghezza della casella della ricerca generale.
+/// Larghezza minima della casella della ricerca generale.
 const LARGHEZZA_RICERCA: f32 = 420.0;
+/// Spazio lasciato a destra della casella con il titolo, per il selettore TUTTO, MENU, FUNZIONI, STAMPE.
+const LARGHEZZA_CATEGORIE: f32 = 340.0;
 
 /// Categoria di una voce della ricerca generale (e filtro scelto dall'utente).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -133,38 +135,74 @@ pub fn testo_posizione(percorso: &[&str]) -> String {
         .join(SEPARATORE)
 }
 
-/// Label della posizione, grande e in una cornice del colore del progetto (`colore`; senza, il colore d'accento):
-/// percorso e, accanto, la descrizione della voce scelta.
-pub fn label_posizione(ui: &mut Ui, percorso: &[&str], descrizione: &str, colore: Option<Color32>) {
+/// Titolo mostrato nella casella della ricerca generale quando è vuota e non si sta scrivendo (utente, 2026-12-20):
+/// la casella fa da titolo e da ricerca, senza una riga propria per il titolo.
+#[derive(Debug, Clone, Copy)]
+pub struct Titolo<'a> {
+    /// Nome del programma (per esempio `PROGRAMMA GENERALE`).
+    pub programma: &'a str,
+    /// Profilo di compilazione: `debug` in colore di avviso, gli altri (`release`) in colore di successo.
+    pub profilo: &'a str,
+    /// Pezzi della posizione dopo [`BASE`] (`["04_CASA"]`); vuoto all'apertura.
+    pub percorso: &'a [&'a str],
+    /// Descrizione della voce scelta, accanto alla posizione.
+    pub descrizione: &'a str,
+    /// Colore del progetto, per il quadratino e la cornice; senza, il colore d'accento.
+    pub colore: Option<Color32>,
+}
+
+/// Disegna `titolo` dentro `campo` (il rettangolo della casella), con una cornice del colore del progetto.
+fn disegna_titolo(ui: &Ui, campo: egui::Rect, titolo: &Titolo) {
     let palette = Palette::of(ui);
-    let colore = colore.unwrap_or(palette.accent);
-    egui::Frame::new()
-        .stroke(egui::Stroke::new(2.5, colore))
-        .corner_radius(8.0)
-        .inner_margin(egui::Margin::symmetric(12, 6))
-        .show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.label(RichText::new("■").size(24.0).color(colore));
-                ui.label(
-                    RichText::new(testo_posizione(percorso))
-                        .size(24.0)
-                        .strong()
-                        .color(palette.text),
-                );
-                if !descrizione.is_empty() {
-                    ui.add(
-                        egui::Label::new(
-                            RichText::new(descrizione)
-                                .size(16.0)
-                                .color(palette.secondary_text),
-                        )
-                        .truncate(),
-                    );
-                }
-            });
-        })
-        .response
-        .on_hover_text("Dove sei: menu e micro scelti (RUST_PROJECT quando non è scelto niente)");
+    let colore = titolo.colore.unwrap_or(palette.accent);
+    let profilo = if titolo.profilo == "debug" {
+        palette.warning
+    } else {
+        palette.success
+    };
+    // pezzi del titolo: (testo, grandezza, colore)
+    let pezzi = [
+        ("  ".to_owned(), 14.0, palette.text),
+        (format!("{} ", titolo.programma), 15.0, palette.accent),
+        (format!("{}   ", titolo.profilo), 12.0, profilo),
+        ("■ ".to_owned(), 16.0, colore),
+        (
+            format!("{}  ", testo_posizione(titolo.percorso)),
+            17.0,
+            palette.text,
+        ),
+        (titolo.descrizione.to_owned(), 13.0, palette.secondary_text),
+    ];
+    let mut job = egui::text::LayoutJob::default();
+    for (testo, grandezza, c) in pezzi {
+        job.append(
+            &testo,
+            0.0,
+            egui::TextFormat {
+                font_id: egui::FontId::proportional(grandezza),
+                color: c,
+                valign: egui::Align::Center,
+                ..Default::default()
+            },
+        );
+    }
+    job.wrap.max_width = campo.width();
+    job.wrap.max_rows = 1;
+    job.wrap.break_anywhere = true;
+    let galley = ui.painter().layout_job(job);
+    // dopo la lente della casella, centrato in altezza
+    let inizio = egui::pos2(
+        campo.left() + 34.0,
+        campo.center().y - galley.size().y / 2.0,
+    );
+    let pittore = ui.painter().with_clip_rect(campo.shrink(2.0));
+    pittore.galley(inizio, galley, palette.text);
+    pittore.rect_stroke(
+        campo,
+        10.0,
+        egui::Stroke::new(2.0, colore),
+        egui::StrokeKind::Inside,
+    );
 }
 
 /// Ricerca generale: casella e selettore della categoria sulla stessa riga, sotto l'elenco dei risultati.
@@ -175,19 +213,50 @@ pub fn ricerca_generale<'a>(
     stato: &mut StatoRicerca,
     voci: &'a [Voce],
 ) -> Option<&'a Voce> {
+    ricerca_generale_con(ui, stato, voci, None, |_| {})
+}
+
+/// Come [`ricerca_generale`], con `prima` disegnato all'inizio della stessa riga (per esempio i pulsanti di
+/// [`pulsanti_azioni`]) e, se c'è, `titolo` dentro la casella quando è vuota e non si scrive: una riga sola per
+/// pulsanti, titolo, ricerca e categoria, più spazio per schede e griglia. La casella si allarga fino alle categorie.
+pub fn ricerca_generale_con<'a>(
+    ui: &mut Ui,
+    stato: &mut StatoRicerca,
+    voci: &'a [Voce],
+    titolo: Option<&Titolo>,
+    prima: impl FnOnce(&mut Ui),
+) -> Option<&'a Voce> {
     let palette = Palette::of(ui);
     let mut categoria_cambiata = false;
+    let id = Id::unique("lib_egui_ricerca_generale");
     let testo = ui
         .horizontal(|ui| {
-            ui.label(RichText::new("🔍").size(18.0));
+            prima(ui);
+            // con il titolo la casella è vuota finché non si scrive: il suggerimento serve solo con il cursore dentro
+            let mostra_titolo = titolo.is_some()
+                && stato.testo.is_empty()
+                && !ui.memory(|m| m.has_focus(id));
+            let suggerimento = if mostra_titolo {
+                ""
+            } else {
+                "Cerca in tutti i campi (anche parti di parola)"
+            };
+            let larghezza = if titolo.is_some() {
+                (ui.available_width() - LARGHEZZA_CATEGORIE).max(LARGHEZZA_RICERCA)
+            } else {
+                LARGHEZZA_RICERCA
+            };
             let risposta = search_field(
                 ui,
                 &mut stato.testo,
-                Id::unique("lib_egui_ricerca_generale"),
-                "Cerca in tutti i campi (anche parti di parola)",
-                LARGHEZZA_RICERCA,
+                id,
+                suggerimento,
+                larghezza,
                 SEARCH_FIELD_HEIGHT,
             );
+            if let Some(t) = titolo.filter(|_| mostra_titolo) {
+                disegna_titolo(ui, risposta.response.rect, t);
+            }
             categoria_cambiata = segmented_control(ui, &mut stato.categoria, &Categoria::SCELTE);
             risposta.inner
         })
@@ -298,46 +367,55 @@ pub enum Azione {
 /// Barra dei pulsanti: XLS, PDF, cartella e, dopo un separatore, i pulsanti del micro scelto.
 /// `pdf_pronto = false` mostra il PDF spento, con l'aiuto che dice perché.
 pub fn barra_azioni(ui: &mut Ui, del_micro: &[PulsanteMicro], pdf_pronto: bool) -> Option<Azione> {
+    ui.horizontal_wrapped(|ui| pulsanti_azioni(ui, del_micro, pdf_pronto))
+        .inner
+}
+
+/// I pulsanti di [`barra_azioni`] disegnati nella riga in corso, senza una riga propria (si usano con
+/// [`ricerca_generale_con`], a sinistra della ricerca).
+pub fn pulsanti_azioni(
+    ui: &mut Ui,
+    del_micro: &[PulsanteMicro],
+    pdf_pronto: bool,
+) -> Option<Azione> {
     let palette = Palette::of(ui);
     let mut azione = None;
-    ui.horizontal_wrapped(|ui| {
-        if toolbar_button(ui, "▦", "XLS", palette.success, false)
-            .on_hover_text("Esporta in Excel i dati della scheda aperta")
-            .clicked()
-        {
-            azione = Some(Azione::Xls);
-        }
-        let pdf = ui
-            .add_enabled_ui(pdf_pronto, |ui| {
-                toolbar_button(ui, "📄", "PDF", palette.error, false)
-            })
-            .inner;
-        let pdf = if pdf_pronto {
-            pdf.on_hover_text("Esporta in PDF i dati della scheda aperta")
-        } else {
-            pdf.on_disabled_hover_text("PDF da fare: manca ancora la libreria per scriverlo")
-        };
-        if pdf.clicked() {
-            azione = Some(Azione::Pdf);
-        }
-        if toolbar_button(ui, "📁", "Cartella", palette.warning, false)
-            .on_hover_text("Apri la cartella della voce scelta")
-            .clicked()
-        {
-            azione = Some(Azione::Cartella);
-        }
-        if !del_micro.is_empty() {
-            ui.separator();
-            for p in del_micro {
-                if toolbar_button(ui, p.icona, p.titolo, palette.accent, false)
-                    .on_hover_text(p.titolo)
-                    .clicked()
-                {
-                    azione = Some(Azione::Micro(p.chiave));
-                }
+    if toolbar_button(ui, "▦", "XLS", palette.success, false)
+        .on_hover_text("Esporta in Excel i dati della scheda aperta")
+        .clicked()
+    {
+        azione = Some(Azione::Xls);
+    }
+    let pdf = ui
+        .add_enabled_ui(pdf_pronto, |ui| {
+            toolbar_button(ui, "📄", "PDF", palette.error, false)
+        })
+        .inner;
+    let pdf = if pdf_pronto {
+        pdf.on_hover_text("Esporta in PDF i dati della scheda aperta")
+    } else {
+        pdf.on_disabled_hover_text("PDF da fare: manca ancora la libreria per scriverlo")
+    };
+    if pdf.clicked() {
+        azione = Some(Azione::Pdf);
+    }
+    if toolbar_button(ui, "📁", "Cartella", palette.warning, false)
+        .on_hover_text("Apri la cartella della voce scelta")
+        .clicked()
+    {
+        azione = Some(Azione::Cartella);
+    }
+    if !del_micro.is_empty() {
+        ui.separator();
+        for p in del_micro {
+            if toolbar_button(ui, p.icona, p.titolo, palette.accent, false)
+                .on_hover_text(p.titolo)
+                .clicked()
+            {
+                azione = Some(Azione::Micro(p.chiave));
             }
         }
-    });
+    }
     azione
 }
 

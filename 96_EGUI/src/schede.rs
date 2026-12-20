@@ -4,10 +4,14 @@
 //!   le altre si mostrano quando servono (`mostra_tutte` o `rendi_visibile`).
 //! - In alto la fila delle linguette delle schede visibili (va a capo se la finestra è stretta), sotto il contenuto
 //!   della scheda scelta, disegnato da chi chiama.
+//! - Linguette **come il tab control di Access** (utente, 2026-12-20): numerate (`01 PAGINA`, `02 RATE TARI`), una
+//!   riga sola, **leggibili**: carattere grande quanto i dati delle tabelle e in grassetto, bordo scuro sottile; la
+//!   scelta ha lo sfondo della voce scelta nel menu ad albero e il bordo rosso. [`linguetta`] è la sola funzione
+//!   che le disegna, per tutte le finestre (schede del programma, documenti della pagina).
 
-use egui_custom::egui::Ui;
-use egui_custom::prelude::ButtonVariant;
-use egui_custom::style::tab_button;
+use crate::colori::ColoriForm;
+use crate::griglia::CARATTERE_INIZIALE;
+use egui_custom::egui::{self, Response, RichText, Stroke, Ui};
 
 /// Numero di schede del corpo centrale del programma generale.
 pub const SCHEDE_MASTER: usize = 12;
@@ -72,18 +76,52 @@ impl Schede {
 
     /// Disegna le linguette e, sotto, il contenuto della scheda scelta con `contenuto(ui, posizione)`.
     pub fn mostra(&mut self, ui: &mut Ui, contenuto: impl FnOnce(&mut Ui, usize)) {
-        ui.horizontal_wrapped(|ui| {
+        fila(ui, |ui| {
             for (i, s) in self.schede.iter().enumerate() {
                 if s.visibile
-                    && tab_button(ui, &s.titolo, ButtonVariant::Primary, i == self.scelta).clicked()
+                    && linguetta(ui, &titolo_numerato(i, &s.titolo), i == self.scelta).clicked()
                 {
                     self.scelta = i;
                 }
             }
         });
-        ui.separator();
         contenuto(ui, self.scelta);
     }
+}
+
+/// Titolo della linguetta come in Access: numero a due cifre e titolo in maiuscolo (`01 PAGINA`).
+pub fn titolo_numerato(posizione: usize, titolo: &str) -> String {
+    format!("{:02} {}", posizione + 1, titolo.to_uppercase())
+}
+
+/// Fila di linguette: una riga (a capo solo se la finestra è stretta), linguette vicine, una riga sottile sotto.
+pub fn fila(ui: &mut Ui, linguette: impl FnOnce(&mut Ui)) {
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        linguette(ui);
+    });
+    ui.separator();
+}
+
+/// Una linguetta come quelle del tab control di Access: carattere dei dati delle tabelle, in grassetto, con il bordo
+/// scuro sottile; la scelta ha lo sfondo della voce scelta nel menu ad albero (colore di selezione del tema, lo stesso
+/// di `selectable_label`) e il bordo rosso, perché risalti la pagina aperta.
+pub fn linguetta(ui: &mut Ui, testo: &str, scelta: bool) -> Response {
+    let colori = ColoriForm::di(ui);
+    let selezione = ui.visuals().selection;
+    let mut etichetta = RichText::new(testo).size(CARATTERE_INIZIALE).strong();
+    let pulsante = if scelta {
+        etichetta = etichetta.color(selezione.stroke.color);
+        egui::Button::new(etichetta)
+            .fill(selezione.bg_fill)
+            .stroke(Stroke::new(2.0, colori.segnale))
+    } else {
+        etichetta = etichetta.color(colori.testo);
+        egui::Button::new(etichetta)
+            .fill(colori.margine)
+            .stroke(Stroke::new(1.0, colori.testo))
+    };
+    ui.add(pulsante)
 }
 
 #[cfg(test)]
@@ -100,6 +138,12 @@ mod test {
             s.schede.get(11).map(|x| x.titolo.as_str()),
             Some("Scheda 12")
         );
+    }
+
+    #[test]
+    fn titolo_come_access() {
+        assert_eq!(titolo_numerato(0, "Pagina"), "01 PAGINA");
+        assert_eq!(titolo_numerato(11, "Rate TARI"), "12 RATE TARI");
     }
 
     #[test]
