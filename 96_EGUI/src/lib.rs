@@ -7,8 +7,9 @@
 //!   - [`colori`]: colori delle form chiari (sfondo bianco) e scuri, bande del titolo e dei gruppi, tema unico salvato;
 //!   - [`schede`]: controllo a schede (12 nel programma generale), con schede nascoste o visibili;
 //!   - [`barra`]: barra dei menu e delle icone spostabile (alto, basso, libera) e ridimensionabile;
-//!   - [`intestazione`]: label della posizione (base `RUST_PROJECT`), ricerca generale con le categorie MENU,
-//!     FUNZIONI, STAMPE e barra dei pulsanti (XLS, PDF, cartella, pulsanti del micro);
+//!   - [`intestazione`]: label della posizione (base `RUST_PROJECT`), ricerca nelle tabelle della pagina aperta,
+//!     e barra dei pulsanti (XLS, PDF, cartella, pulsanti del micro);
+//!   - [`pdf`]: una tabella (titolo e righe) in un file PDF A4 orizzontale, per la stampa;
 //!   - `form` (feature `sea_orm`): form principale come le maschere di Access, descritta da un `FORM.csv`;
 //!   - `sqlite` (feature `sea_orm`): Esplora SQLite, qualunque database dei micro nella griglia, in sola lettura.
 //!
@@ -20,6 +21,7 @@ pub mod colori;
 pub mod form;
 pub mod griglia;
 pub mod intestazione;
+pub mod pdf;
 pub mod schede;
 #[cfg(feature = "sea_orm")]
 pub mod sqlite;

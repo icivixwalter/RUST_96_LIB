@@ -1,6 +1,6 @@
 # EGUI_CUSTOM - libreria di componenti grafici (egui)
 
-Scheda della libreria esterna da cui si **prelevano i componenti** per l'interfaccia dei micro. Aggiornata: 2026-12-13.
+Scheda della libreria esterna da cui si **prelevano i componenti** per l'interfaccia dei micro. Aggiornata: 2026-12-24.
 Stato: **adottata** (decisione **D6** dell'utente, 2026-12-17): la usano il programma generale (`99_PROG\programma_generale`) e il micro pilota `04_CASA\04_TARI` (con la feature `sea_orm`, `97_REGOLE\REGOLE.md`, capitolo 6 SQLITE). Dal 2026-12-18 la si usa attraverso il crate **`lib_egui`** (`96_LIB\96_EGUI`, richiesta dell'utente: "un solo codice per gestire tutte le egui"): la riesporta insieme a `eframe` e aggiunge griglia con navigatore, schede e barra spostabile (`README_EGUI.MD`); la dipendenza diretta resta solo per i micro che usano le sue macro (oggi `04_TARI`).
 
 **Si può solo fare pull: VIETATO MODIFICARE E FARE PUSH** (né commit né modifiche né `cargo fmt --all` da `RUST_PROJECT`; `97_REGOLE\REGOLE.md`, regola 7.4; `CLAUDE.md`, regola d'oro 14). Il pull lo fa il navigatore ogni giorno; dopo un aggiornamento si confrontano i commit dall'ultimo letto e si aggiorna questa scheda.
@@ -10,13 +10,13 @@ Stato: **adottata** (decisione **D6** dell'utente, 2026-12-17): la usano il prog
 |---|---|
 | Cartella locale | `C:\CASA\RUST_GIACOMO\egui_custom\` (fuori da `RUST_PROJECT`, con una sua repository git) |
 | Origine | `https://github.com/redjack96/egui_custom` (non pubblicata su crates.io) |
-| Versione | `0.1.0`, ultimo commit letto `bc9908d4` del 2026-12-19 (21 commit dal `416d7520` del 2026-12-13, #525-#545: **egui ed eframe 0.38**, server REST `egui_custom_server`, `side_menu_toggle`, `breakdown_bars`, `action_button_selected`, `animations::ripple`, `ReadFilter`, chiavi esterne con `#[references(T)]`) |
+| Versione | `0.1.0`, ultimo commit letto `912bb05c` del 2026-12-24 (6 commit, #563-#590: `ReadScope` = righe e campi riservati leggibili per utente nel server REST, `BrowserHistory::typed_page`, tessere di riepilogo con il numero che rotola, letture rifiutate per privilegi senza errori né nuovi tentativi; solo aggiunte). Prima `904c1ed2` del 2026-12-23: `#[record]` ora si chiama `#[display_row]`, cestino a cascata, `update_many`, tema Aurora e temi Glass. Prima `bc9908d4` del 2026-12-19 (21 commit dal `416d7520` del 2026-12-13, #525-#545: **egui ed eframe 0.38**, server REST `egui_custom_server`, `side_menu_toggle`, `breakdown_bars`, `action_button_selected`, `animations::ripple`, `ReadFilter`, chiavi esterne con `#[references(T)]`) |
 | Base | `egui` / `eframe` 0.37, edizione 2024; gira su Windows, macOS, Linux e WebAssembly |
 | Idea | si scrive una `struct` Rust con `#[derive(FieldValues)]` e si ottengono tabella CRUD, form, validazioni, filtri, paginazione e salvataggio |
 | Documenti | indice `docs\README.md`, una pagina per area (elenco sotto); regole della libreria nel suo `CLAUDE.md` |
 
 ## Come si usa nel progetto (proposta)
-- **Non si copia il codice** (regola d'oro 4 e `97_REGOLE\REGOLE.md`, capitolo 7 LIB): si usa come dipendenza Cargo, dalla cartella locale (`path`) o da git.
+- **Non si copia il codice** (regola d'oro 4 e `97_REGOLE\REGOLE.md`, capitolo 7 LIB): si usa come dipendenza Cargo, dal 2026-12-23 dalla copia unica `94_CRAT\egui_custom` (regola 7.5).
 - Se serve a più micro, si avvolge in un crate di servizio `96_LIB\96_EGUI` -> `lib_egui` (codice `EGUI` da mettere nel catalogo), che dipende solo da `egui_custom` e da `02_BASE`; i micro usano `lib_egui`.
 - Le regole della libreria sono vicine alle nostre: Clippy `pedantic` + `nursery` in negazione, niente `unwrap`/`expect`/`panic` fuori dai test (regola d'oro 5).
 - Il salvataggio dei dati (`Backend<T>`): in memoria, file JSON, **SeaORM con SQLite** (feature `sea_orm`, tocca la decisione **D2** e `97_REGOLE\REGOLE.md`, capitolo 6 SQLITE), client REST.

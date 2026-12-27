@@ -13,10 +13,10 @@
 //! Access è il proprietario (regola 6.2.3). Colori chiari o scuri da [`crate::colori`].
 //!
 //! **Semplificata il 2026-12-20 (utente):** niente banda gialla del titolo, niente caselle GESTIONI >>, ATTIVITA,
-//! FUNZIONI, STAMPE (sono il menu e le categorie della ricerca generale in alto), niente banda verde del gruppo e
+//! FUNZIONI, STAMPE (sono il menu e le caselle Funzioni e Stampe in alto), niente banda verde del gruppo e
 //! niente linguette di pagine e sotto-pagine: pagine e sotto-pagine sono **voci del menu ad albero** di chi chiama
 //! ([`indice`] le elenca con il gruppo, [`StatoForm::vai`] apre quella scelta), la posizione e il gruppo li mostra
-//! la casella della ricerca generale. La form disegna solo le griglie.
+//! la casella della ricerca in alto. La form disegna solo le griglie.
 //!
 //! | N.    | Label                  | Cosa fa                                                                      |
 //! |-------|------------------------|------------------------------------------------------------------------------|
@@ -241,6 +241,31 @@ impl StatoForm {
         (0..self.riquadri.len())
             .filter(|i| self.riquadri[*i].pagina == pagina && self.riquadri[*i].sotto == sotto)
             .collect()
+    }
+
+    /// 02_03_03 le griglie principali della sotto-pagina aperta (senza padre): su queste vale la ricerca in alto; le
+    /// figlie seguono il record scelto nel padre e hanno i loro campi filtro.
+    fn principali(&self) -> Vec<usize> {
+        let mut scelti = self.riquadri_scelti();
+        let prima = scelti.first().copied();
+        scelti.retain(|i| Some(*i) == prima || self.riquadri[*i].campo_padre.is_empty());
+        scelti
+    }
+
+    /// 02_03_04 RICERCA della sotto-pagina aperta; `None` se non ha griglie.
+    #[must_use]
+    pub fn ricerca(&self) -> Option<&str> {
+        let prima = *self.principali().first()?;
+        self.griglie.get(prima).map(StatoGriglia::ricerca)
+    }
+
+    /// 02_03_05 CERCA `testo` nelle griglie principali della sotto-pagina aperta.
+    pub fn cerca(&mut self, testo: &str) {
+        for i in self.principali() {
+            if let Some(g) = self.griglie.get_mut(i) {
+                g.cerca(testo);
+            }
+        }
     }
 
     /// 02_04 VAI alla pagina `pagina` e alla sotto-pagina `sotto` (posizioni di [`indice`]), scelte nel menu.

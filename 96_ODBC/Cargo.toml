@@ -1,0 +1,19 @@
+[package]
+name = "lib_odbc"
+description = "Database Access con ODBC: collegamento, testi lunghi, righe"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[package.metadata.msys]
+livello = "96"
+codice = "ODBC"
+
+[lints]
+workspace = true
+
+[dependencies]
+base_err = { path = "../../02_BASE/base_err" }
+# driver ODBC di Access a 64 bit (installato con Office)
+odbc-api = "30"

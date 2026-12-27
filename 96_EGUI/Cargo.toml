@@ -20,7 +20,7 @@ sea_orm = ["egui_custom/sea_orm", "dep:sea-orm", "dep:tokio"]
 [dependencies]
 base_err = { path = "../../02_BASE/base_err" }
 # libreria esterna in sola lettura (mai push: 97_REGOLE\REGOLE.md, capitolo 7 LIB): la usa SOLO questo crate, gli altri passano da qui
-egui_custom = { path = "../../../RUST_GIACOMO/egui_custom/egui_custom" }
+egui_custom = { path = "../../94_CRAT/egui_custom/egui_custom" }
 eframe = "0.38"
 # solo con la feature sea_orm: Esplora SQLite (src\sqlite.rs), stesse versioni di 04_TARI
 sea-orm = { version = "2", features = ["sqlx-sqlite", "runtime-tokio-rustls"], optional = true }

@@ -3,129 +3,23 @@
 //! 1. **titolo e posizione dentro la casella della ricerca** (utente, 2026-12-20), quando è vuota e non si scrive:
 //!    programma, profilo e in quale menu e micro ci si trova (`RUST_PROJECT › 05_COND › 05_ANAG`); all'apertura,
 //!    o dopo aver svuotato la casella del menu, vale [`BASE`] (`RUST_PROJECT`);
-//! 2. **ricerca generale** su tutti i campi delle voci (codice, titolo, descrizione, cartella, ...), per parti di
-//!    parola, combinata con la categoria: TUTTO, MENU, FUNZIONI, STAMPE;
+//! 2. **ricerca nella pagina** (utente, 2026-12-22): solo nelle tabelle della pagina aperta, su tutte le colonne, per
+//!    parti di parola; i menu si cercano con la casella del menu ad albero;
 //! 3. **barra dei pulsanti**: export XLS, PDF, cartella, più i pulsanti propri del micro scelto.
 //!
-//! I pezzi grafici vengono da `egui_custom` (in sola lettura, regola 7.4): `search_field` e `SearchWords` per la
-//! ricerca, `segmented_control` per la categoria, `toolbar_button` per i pulsanti.
+//! I pezzi grafici vengono da `egui_custom` (in sola lettura, regola 7.4): `search_field` per la
+//! ricerca, `toolbar_button` per i pulsanti.
 
-use egui_custom::egui::{self, Color32, Id, RichText, ScrollArea, Ui};
-use egui_custom::prelude::{
-    SEARCH_FIELD_HEIGHT, SearchWords, normalize_for_search, search_field, segmented_control,
-    toolbar_button,
-};
+use egui_custom::egui::{self, Color32, Id, Ui};
+use egui_custom::prelude::{SEARCH_FIELD_HEIGHT, search_field, toolbar_button};
 use egui_custom::style::Palette;
 
 /// Valore della label quando non è scelto niente (apertura o casella del menu svuotata).
 pub const BASE: &str = "RUST_PROJECT";
 /// Separatore tra i pezzi della posizione nella label.
 pub const SEPARATORE: &str = " › ";
-/// Massimo di risultati mostrati sotto la ricerca generale.
-const MAX_RISULTATI: usize = 15;
-/// Larghezza minima della casella della ricerca generale.
+/// Larghezza minima della casella della ricerca.
 const LARGHEZZA_RICERCA: f32 = 420.0;
-/// Spazio lasciato a destra della casella con il titolo, per il selettore TUTTO, MENU, FUNZIONI, STAMPE.
-const LARGHEZZA_CATEGORIE: f32 = 340.0;
-
-/// Categoria di una voce della ricerca generale (e filtro scelto dall'utente).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Categoria {
-    /// Nessun filtro: tutte le categorie.
-    #[default]
-    Tutto,
-    /// Voci del menu ad albero: livelli, micro, documenti.
-    Menu,
-    /// Funzioni che si avviano (script, operazioni dei micro).
-    Funzioni,
-    /// Stampe dei micro.
-    Stampe,
-}
-
-impl Categoria {
-    /// Le scelte del selettore, nell'ordine in cui si vedono.
-    pub const SCELTE: [(Self, &'static str); 4] = [
-        (Self::Tutto, "TUTTO"),
-        (Self::Menu, "MENU"),
-        (Self::Funzioni, "FUNZIONI"),
-        (Self::Stampe, "STAMPE"),
-    ];
-
-    /// Il filtro `self` lascia passare una voce della categoria `voce` (TUTTO lascia passare tutto).
-    pub fn comprende(self, voce: Self) -> bool {
-        self == Self::Tutto || self == voce
-    }
-
-    /// Icona della categoria, davanti a ogni risultato.
-    pub const fn icona(self) -> &'static str {
-        match self {
-            Self::Tutto => "★",
-            Self::Menu => "☰",
-            Self::Funzioni => "⚙",
-            Self::Stampe => "🖶",
-        }
-    }
-}
-
-/// Una voce che la ricerca generale può trovare.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Voce {
-    /// Identificativo restituito quando la voce si sceglie (per il menu: l'id del nodo).
-    pub id: String,
-    /// Titolo mostrato.
-    pub titolo: String,
-    /// Descrizione mostrata accanto al titolo.
-    pub descrizione: String,
-    /// Categoria della voce.
-    pub categoria: Categoria,
-    /// Tutti i campi uniti e normalizzati (minuscole, senza accenti): qui cerca la ricerca.
-    ricerca: String,
-}
-
-impl Voce {
-    /// Voce con i suoi campi; `altri_campi` (cartella, crate, stato, ...) servono solo alla ricerca.
-    pub fn nuova(
-        id: &str,
-        titolo: &str,
-        descrizione: &str,
-        categoria: Categoria,
-        altri_campi: &[&str],
-    ) -> Self {
-        // un campo per riga: una parola non si trova mai a cavallo di due campi
-        let mut tutti = vec![id, titolo, descrizione];
-        tutti.extend_from_slice(altri_campi);
-        Self {
-            id: id.to_owned(),
-            titolo: titolo.to_owned(),
-            descrizione: descrizione.to_owned(),
-            categoria,
-            ricerca: normalize_for_search(&tutti.join("\n")),
-        }
-    }
-}
-
-/// Stato della ricerca generale: testo, categoria scelta, riga evidenziata.
-#[derive(Debug, Default)]
-pub struct StatoRicerca {
-    /// Testo cercato.
-    pub testo: String,
-    /// Categoria scelta nel selettore.
-    pub categoria: Categoria,
-    /// Riga evidenziata nell'elenco dei risultati (frecce su e giù, Invio la sceglie).
-    pub evidenziato: usize,
-}
-
-/// Le voci che corrispondono a testo e categoria (tutte le parole, in qualunque campo, in qualunque ordine).
-/// Con il testo vuoto non trova niente: l'elenco dei risultati compare solo quando si scrive.
-pub fn cerca<'a>(voci: &'a [Voce], testo: &str, categoria: Categoria) -> Vec<&'a Voce> {
-    let parole = SearchWords::new(testo);
-    if parole.is_empty() {
-        return Vec::new();
-    }
-    voci.iter()
-        .filter(|v| categoria.comprende(v.categoria) && parole.matches_normalized(&v.ricerca))
-        .collect()
-}
 
 /// Testo della label della posizione: [`BASE`] seguito dai pezzi del percorso (`RUST_PROJECT › 05_COND › 05_ANAG`).
 pub fn testo_posizione(percorso: &[&str]) -> String {
@@ -135,7 +29,7 @@ pub fn testo_posizione(percorso: &[&str]) -> String {
         .join(SEPARATORE)
 }
 
-/// Titolo mostrato nella casella della ricerca generale quando è vuota e non si sta scrivendo (utente, 2026-12-20):
+/// Titolo mostrato nella casella della ricerca quando è vuota e non si sta scrivendo (utente, 2026-12-20):
 /// la casella fa da titolo e da ricerca, senza una riga propria per il titolo.
 #[derive(Debug, Clone, Copy)]
 pub struct Titolo<'a> {
@@ -205,139 +99,55 @@ fn disegna_titolo(ui: &Ui, campo: egui::Rect, titolo: &Titolo) {
     );
 }
 
-/// Ricerca generale: casella e selettore della categoria sulla stessa riga, sotto l'elenco dei risultati.
-/// Restituisce la voce scelta (clic su un risultato, o Invio sulla riga evidenziata). Doppio clic nella casella:
-/// la svuota.
-pub fn ricerca_generale<'a>(
+/// Riga dell'intestazione: `prima` a sinistra (per esempio [`pulsanti_azioni`]), poi la casella della ricerca, che da
+/// vuota fa da `titolo`. La ricerca vale **solo per le tabelle della pagina aperta** (utente, 2026-12-22), non per i
+/// menu: `testo` è quello che si sta cercando nella pagina, `None` se la pagina non ha tabelle (la casella è spenta).
+/// Restituisce il testo nuovo quando cambia; doppio clic: svuota.
+pub fn ricerca_pagina(
     ui: &mut Ui,
-    stato: &mut StatoRicerca,
-    voci: &'a [Voce],
-) -> Option<&'a Voce> {
-    ricerca_generale_con(ui, stato, voci, None, |_| {})
-}
-
-/// Come [`ricerca_generale`], con `prima` disegnato all'inizio della stessa riga (per esempio i pulsanti di
-/// [`pulsanti_azioni`]) e, se c'è, `titolo` dentro la casella quando è vuota e non si scrive: una riga sola per
-/// pulsanti, titolo, ricerca e categoria, più spazio per schede e griglia. La casella si allarga fino alle categorie.
-pub fn ricerca_generale_con<'a>(
-    ui: &mut Ui,
-    stato: &mut StatoRicerca,
-    voci: &'a [Voce],
-    titolo: Option<&Titolo>,
+    testo: Option<&str>,
+    titolo: &Titolo,
     prima: impl FnOnce(&mut Ui),
-) -> Option<&'a Voce> {
-    let palette = Palette::of(ui);
-    let mut categoria_cambiata = false;
-    let id = Id::unique("lib_egui_ricerca_generale");
-    let testo = ui
-        .horizontal(|ui| {
-            prima(ui);
-            // con il titolo la casella è vuota finché non si scrive: il suggerimento serve solo con il cursore dentro
-            let mostra_titolo = titolo.is_some()
-                && stato.testo.is_empty()
-                && !ui.memory(|m| m.has_focus(id));
-            let suggerimento = if mostra_titolo {
-                ""
-            } else {
-                "Cerca in tutti i campi (anche parti di parola)"
-            };
-            let larghezza = if titolo.is_some() {
-                (ui.available_width() - LARGHEZZA_CATEGORIE).max(LARGHEZZA_RICERCA)
-            } else {
-                LARGHEZZA_RICERCA
-            };
-            let risposta = search_field(
-                ui,
-                &mut stato.testo,
-                id,
-                suggerimento,
-                larghezza,
-                SEARCH_FIELD_HEIGHT,
-            );
-            if let Some(t) = titolo.filter(|_| mostra_titolo) {
-                disegna_titolo(ui, risposta.response.rect, t);
-            }
-            categoria_cambiata = segmented_control(ui, &mut stato.categoria, &Categoria::SCELTE);
-            risposta.inner
-        })
-        .inner
-        .on_hover_text("Cerca in codice, titolo, descrizione, cartella e stato di ogni voce.\nDoppio clic: svuota.");
-    if testo.double_clicked() {
-        stato.testo.clear();
-        return None;
-    }
-    if testo.changed() || categoria_cambiata {
-        stato.evidenziato = 0;
-    }
-    if SearchWords::new(&stato.testo).is_empty() {
-        return None;
-    }
-    let trovati = cerca(voci, &stato.testo, stato.categoria);
-    let righe = trovati.len().min(MAX_RISULTATI);
-    if testo.has_focus() {
-        let (giu, su) = ui.input(|i| {
-            (
-                i.key_pressed(egui::Key::ArrowDown),
-                i.key_pressed(egui::Key::ArrowUp),
+) -> Option<String> {
+    let id = Id::unique("lib_egui_ricerca_pagina");
+    let attiva = testo.is_some();
+    let mut scritto = testo.unwrap_or_default().to_owned();
+    ui.horizontal(|ui| {
+        prima(ui);
+        // il titolo si vede finché non si scrive: il suggerimento serve solo con il cursore dentro
+        let mostra_titolo = scritto.is_empty() && !(attiva && ui.memory(|m| m.has_focus(id)));
+        let suggerimento = if mostra_titolo {
+            ""
+        } else {
+            "Cerca nella tabella di questa pagina (anche parti di parola)"
+        };
+        let larghezza = ui.available_width().max(LARGHEZZA_RICERCA);
+        let casella = ui
+            .add_enabled_ui(attiva, |ui| {
+                search_field(
+                    ui,
+                    &mut scritto,
+                    id,
+                    suggerimento,
+                    larghezza,
+                    SEARCH_FIELD_HEIGHT,
+                )
+            })
+            .inner;
+        if mostra_titolo {
+            disegna_titolo(ui, casella.response.rect, titolo);
+        }
+        let risposta = casella
+            .inner
+            .on_hover_text(
+                "Cerca in tutte le colonne della tabella aperta; per una colonna sola c'è il suo campo filtro.\nDoppio clic: svuota.",
             )
-        });
-        if giu {
-            stato.evidenziato += 1;
+            .on_disabled_hover_text("Questa pagina non ha tabelle in cui cercare");
+        if risposta.double_clicked() {
+            scritto.clear();
         }
-        if su {
-            stato.evidenziato = stato.evidenziato.saturating_sub(1);
-        }
-    }
-    stato.evidenziato = stato.evidenziato.min(righe.saturating_sub(1));
-    if testo.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-        return trovati.get(stato.evidenziato).copied();
-    }
-    let mut scelta = None;
-    egui::Frame::group(ui.style())
-        .fill(palette.section)
-        .show(ui, |ui| {
-            if trovati.is_empty() {
-                let motivo = if stato.categoria == Categoria::Stampe {
-                    "nessuna stampa: si aggiungono con i micro"
-                } else {
-                    "nessun risultato"
-                };
-                ui.label(RichText::new(motivo).color(palette.secondary_text));
-                return;
-            }
-            ui.label(
-                RichText::new(format!("{} risultati", trovati.len()))
-                    .small()
-                    .color(palette.secondary_text),
-            );
-            ScrollArea::vertical()
-                .id_salt("lib_egui_risultati_generali")
-                .max_height(200.0)
-                .show(ui, |ui| {
-                    for (i, voce) in trovati.iter().take(MAX_RISULTATI).enumerate() {
-                        let etichetta = format!(
-                            "{}  {}  —  {}",
-                            voce.categoria.icona(),
-                            voce.titolo,
-                            voce.descrizione
-                        );
-                        let riga = ui
-                            .add(egui::Button::selectable(i == stato.evidenziato, etichetta).wrap())
-                            .on_hover_text(&voce.id);
-                        if riga.clicked() {
-                            scelta = Some(*voce);
-                        }
-                    }
-                    if trovati.len() > MAX_RISULTATI {
-                        ui.label(
-                            RichText::new("... scrivi di più per restringere")
-                                .small()
-                                .color(palette.secondary_text),
-                        );
-                    }
-                });
-        });
-    scelta
+    });
+    testo.filter(|t| *t != scritto).map(|_| scritto)
 }
 
 /// Pulsante della barra, proprio di un micro (si aggiunge quando quel micro è scelto).
@@ -372,7 +182,7 @@ pub fn barra_azioni(ui: &mut Ui, del_micro: &[PulsanteMicro], pdf_pronto: bool) 
 }
 
 /// I pulsanti di [`barra_azioni`] disegnati nella riga in corso, senza una riga propria (si usano con
-/// [`ricerca_generale_con`], a sinistra della ricerca).
+/// [`ricerca_pagina`], a sinistra della ricerca).
 pub fn pulsanti_azioni(
     ui: &mut Ui,
     del_micro: &[PulsanteMicro],
@@ -423,67 +233,6 @@ pub fn pulsanti_azioni(
 mod test {
     use super::*;
 
-    fn voci() -> Vec<Voce> {
-        vec![
-            Voce::nuova(
-                "05_COND/05_ANAG",
-                "05_ANAG",
-                "Anagrafica: condomini, soggetti",
-                Categoria::Menu,
-                &["cond_anag"],
-            ),
-            Voce::nuova(
-                "_s_aggiorna",
-                "AGGIORNA ACCESS → SQLITE",
-                "copia i dati",
-                Categoria::Funzioni,
-                &[],
-            ),
-            Voce::nuova(
-                "04_CASA/04_TARI",
-                "04_TARI",
-                "Rate TARI",
-                Categoria::Menu,
-                &["casa_tari"],
-            ),
-        ]
-    }
-
-    #[test]
-    fn parti_di_parola_in_tutti_i_campi() {
-        let v = voci();
-        assert_eq!(cerca(&v, "anag", Categoria::Tutto).len(), 1, "nel titolo");
-        assert_eq!(
-            cerca(&v, "sogg cond", Categoria::Tutto).len(),
-            1,
-            "due parole, qualunque ordine"
-        );
-        assert_eq!(
-            cerca(&v, "casa_tari", Categoria::Tutto).len(),
-            1,
-            "in un altro campo"
-        );
-        assert_eq!(
-            cerca(&v, "SQLITE", Categoria::Tutto).len(),
-            1,
-            "senza maiuscole"
-        );
-    }
-
-    #[test]
-    fn la_categoria_restringe() {
-        let v = voci();
-        assert_eq!(cerca(&v, "a", Categoria::Tutto).len(), 3);
-        assert_eq!(cerca(&v, "a", Categoria::Menu).len(), 2);
-        assert_eq!(cerca(&v, "a", Categoria::Funzioni).len(), 1);
-        assert!(cerca(&v, "a", Categoria::Stampe).is_empty());
-    }
-
-    #[test]
-    fn testo_vuoto_nessun_risultato() {
-        assert!(cerca(&voci(), "   ", Categoria::Tutto).is_empty());
-    }
-
     #[test]
     fn posizione_parte_da_rust_project() {
         assert_eq!(testo_posizione(&[]), "RUST_PROJECT");
@@ -491,5 +240,54 @@ mod test {
             testo_posizione(&["05_COND", "05_ANAG"]),
             "RUST_PROJECT › 05_COND › 05_ANAG"
         );
+    }
+
+    /// Clic nella casella e testo scritto: restituisce l'ultimo testo cercato nella pagina.
+    fn clic_e_scrivi(partenza: Option<&str>, testo: &str) -> Option<String> {
+        let ctx = egui::Context::default();
+        let titolo = Titolo {
+            programma: "PROVA",
+            profilo: "debug",
+            percorso: &[],
+            descrizione: "",
+            colore: None,
+        };
+        let mut cercato = partenza.map(str::to_owned);
+        let p = egui::pos2(300.0, 20.0);
+        let premi = |pressed| egui::Event::PointerButton {
+            pos: p,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        for eventi in [
+            vec![],
+            vec![egui::Event::PointerMoved(p), premi(true)],
+            vec![premi(false)],
+            vec![egui::Event::Text(testo.to_owned())],
+            vec![],
+        ] {
+            let ingresso = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1200.0, 400.0),
+                )),
+                events: eventi,
+                ..Default::default()
+            };
+            let uscita = ctx.run_ui(ingresso, |ui| {
+                if let Some(nuovo) = ricerca_pagina(ui, cercato.as_deref(), &titolo, |_| {}) {
+                    cercato = Some(nuovo);
+                }
+            });
+            uscita.drop_without_applying_deltas();
+        }
+        cercato
+    }
+
+    #[test]
+    fn la_ricerca_vale_solo_per_una_pagina_con_tabelle() {
+        assert_eq!(clic_e_scrivi(Some(""), "roma").as_deref(), Some("roma"));
+        assert_eq!(clic_e_scrivi(None, "roma"), None, "senza tabelle è spenta");
     }
 }

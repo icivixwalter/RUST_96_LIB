@@ -6,6 +6,7 @@
 //! | 01    | COLORI                | i colori di una form, chiari o scuri secondo il tema                          |
 //! | 01_01 | `ColoriForm`          | tutti i colori: bande, margini, righe, selezioni, linee, testo                |
 //! | 01_02 | `ColoriForm::di`      | sceglie i colori chiari o scuri dal tema di `ui`                              |
+//! | 01_03 | `comandi_visibili`    | pulsanti, contatori e testi a pieno contrasto sulle fasce grigie delle tabelle |
 //! | 02    | BANDE                 | tolte il 2026-12-20 (utente): titolo e gruppo stanno nella casella della ricerca |
 //! | 03    | TEMA SALVATO          | il tema scelto vale per tutti i programmi: `Config\TEMA.txt`                  |
 //! | 03_01 | `file_tema`           | percorso del file del tema accanto all'eseguibile                             |
@@ -103,6 +104,30 @@ impl ColoriForm {
     }
 }
 
+/// 01_03 COMANDI VISIBILI: in `ui` i pulsanti, i contatori e i testi si leggono anche sul margine grigio (utente,
+/// 2026-12-22): fondo bianco (scuro: grigio medio) con il bordo, testo pieno; al passaggio del mouse azzurro.
+pub fn comandi_visibili(ui: &mut Ui) {
+    let colori = ColoriForm::di(ui);
+    let (fondo, bordo) = if ui.visuals().dark_mode {
+        (Color32::from_gray(85), Color32::from_gray(150))
+    } else {
+        (Color32::WHITE, Color32::from_gray(110))
+    };
+    let stili = &mut ui.visuals_mut().widgets;
+    stili.noninteractive.fg_stroke.color = colori.testo;
+    for (stile, fondo) in [
+        (&mut stili.inactive, fondo),
+        (&mut stili.hovered, colori.selezionata),
+        (&mut stili.active, colori.selettore),
+        (&mut stili.open, colori.selezionata),
+    ] {
+        stile.bg_fill = fondo;
+        stile.weak_bg_fill = fondo;
+        stile.bg_stroke = egui::Stroke::new(1.0, bordo);
+        stile.fg_stroke.color = colori.testo;
+    }
+}
+
 // ============================================================================================================
 // 02 BANDE
 // ============================================================================================================
@@ -161,6 +186,27 @@ pub fn applica_tema_salvato(ctx: &Context) {
     applica_tema(ctx, scuro);
 }
 
+/// Carattere dei menu, dei pulsanti e dei testi (utente, 2026-12-22: i menu erano troppo piccoli).
+pub const CARATTERE_TESTI: f32 = 15.0;
+/// Carattere delle scritte secondarie: descrizioni nel menu ad albero, zoom e tema, riga di stato.
+pub const CARATTERE_PICCOLO: f32 = 13.0;
+
+/// Porta i caratteri di menu, pulsanti e testi alla grandezza minima leggibile, nei temi chiaro e scuro. Si chiama
+/// una volta, dopo aver applicato i temi; lo zoom del programma li ingrandisce ancora.
+pub fn caratteri_leggibili(ctx: &egui::Context) {
+    ctx.all_styles_mut(|stile| {
+        for (nome, minimo) in [
+            (egui::TextStyle::Body, CARATTERE_TESTI),
+            (egui::TextStyle::Button, CARATTERE_TESTI),
+            (egui::TextStyle::Small, CARATTERE_PICCOLO),
+        ] {
+            if let Some(font) = stile.text_styles.get_mut(&nome) {
+                font.size = font.size.max(minimo);
+            }
+        }
+    });
+}
+
 #[cfg(test)]
 mod test {
     #![allow(clippy::unwrap_used)]
@@ -189,5 +235,20 @@ mod test {
             Color32::WHITE,
             "tema chiaro: sfondo bianco"
         );
+    }
+
+    #[test]
+    fn menu_leggibili_nei_due_temi() {
+        let ctx = egui::Context::default();
+        caratteri_leggibili(&ctx);
+        for tema in [egui::Theme::Dark, egui::Theme::Light] {
+            let stile = ctx.style_of(tema);
+            for (nome, minimo) in [
+                (egui::TextStyle::Button, CARATTERE_TESTI),
+                (egui::TextStyle::Small, CARATTERE_PICCOLO),
+            ] {
+                assert!(nome.resolve(&stile).size >= minimo);
+            }
+        }
     }
 }

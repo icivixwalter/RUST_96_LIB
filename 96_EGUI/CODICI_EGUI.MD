@@ -1,6 +1,6 @@
 # CODICI_EGUI - Interfaccia comune egui: griglia con navigatore, schede, barra spostabile
 
-> GENERATO da BAT\GENERA_RACCORDI.ps1 il 2026-12-19 dal catalogo 03_CODICI\CODICI.csv. Non modificare a mano: si cambia il csv e si rigenera.
+> GENERATO da BAT\GENERA_RACCORDI.ps1 il 2026-12-24 dal catalogo 03_CODICI\CODICI.csv. Non modificare a mano: si cambia il csv e si rigenera.
 
 | Campo | Valore |
 |---|---|

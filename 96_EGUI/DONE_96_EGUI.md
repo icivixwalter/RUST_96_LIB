@@ -1,5 +1,7 @@
 # DONE - 96_EGUI (lib_egui)
 
+- 2026-12-22 - griglia: nelle colonne Sì/No la casella "tutte" al posto del filtro (`DatiGriglia::colonna_spunta`, `spunta_tutte`); regola 3.8.18.
+- 2026-12-22 - griglia: casella di spunta per i campi Sì/No (`DatiGriglia::casella`), clic o Spazio; regola 3.8.18.
 - 2026-12-20 - griglia: la barra orizzontale segue il campo attivo con frecce, Fine e Home (`scorrimento_per_cella`); regola 3.8.10.
 - 2026-12-20 - griglia: Fine e Home (ultimo e primo campo del record), Ctrl+Fine e Ctrl+Home (della tabella), `StatoGriglia::campo_estremo`; regola 3.8.10.
 - 2026-12-20 - linguette leggibili: carattere dei dati, grassetto, bordo; la scelta con lo sfondo del menu e il bordo rosso; regola 3.8.8.
