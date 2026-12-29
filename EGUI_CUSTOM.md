@@ -1,17 +1,17 @@
 # EGUI_CUSTOM - libreria di componenti grafici (egui)
 
-Scheda della libreria esterna da cui si **prelevano i componenti** per l'interfaccia dei micro. Aggiornata: 2026-12-24.
+Scheda della libreria esterna da cui si **prelevano i componenti** per l'interfaccia dei micro. Aggiornata: 2026-12-29.
 Stato: **adottata** (decisione **D6** dell'utente, 2026-12-17): la usano il programma generale (`99_PROG\programma_generale`) e il micro pilota `04_CASA\04_TARI` (con la feature `sea_orm`, `97_REGOLE\REGOLE.md`, capitolo 6 SQLITE). Dal 2026-12-18 la si usa attraverso il crate **`lib_egui`** (`96_LIB\96_EGUI`, richiesta dell'utente: "un solo codice per gestire tutte le egui"): la riesporta insieme a `eframe` e aggiunge griglia con navigatore, schede e barra spostabile (`README_EGUI.MD`); la dipendenza diretta resta solo per i micro che usano le sue macro (oggi `04_TARI`).
 
-**Si può solo fare pull: VIETATO MODIFICARE E FARE PUSH** (né commit né modifiche né `cargo fmt --all` da `RUST_PROJECT`; `97_REGOLE\REGOLE.md`, regola 7.4; `CLAUDE.md`, regola d'oro 14). Il pull lo fa il navigatore ogni giorno; dopo un aggiornamento si confrontano i commit dall'ultimo letto e si aggiorna questa scheda.
+**VIETATO MODIFICARLA E FARE PUSH VERSO L'ORIGINALE** (né commit né modifiche né `cargo fmt --all` da `RUST_PROJECT`; `97_REGOLE\REGOLE.md`, regola 7.4; `CLAUDE.md`, regola d'oro 14). Si aggiorna con `K` A; dopo un aggiornamento si confrontano i commit dall'ultimo letto e si aggiorna questa scheda.
 
 ## Dove sta e che cos'è
 | Voce | Valore |
 |---|---|
-| Cartella locale | `C:\CASA\RUST_GIACOMO\egui_custom\` (fuori da `RUST_PROJECT`, con una sua repository git) |
+| Cartella locale | `94_CRAT\egui_custom` (regola 7.5); dal 2026-12-29 è l'unica |
 | Origine | `https://github.com/redjack96/egui_custom` (non pubblicata su crates.io) |
-| Versione | `0.1.0`, ultimo commit letto `912bb05c` del 2026-12-24 (6 commit, #563-#590: `ReadScope` = righe e campi riservati leggibili per utente nel server REST, `BrowserHistory::typed_page`, tessere di riepilogo con il numero che rotola, letture rifiutate per privilegi senza errori né nuovi tentativi; solo aggiunte). Prima `904c1ed2` del 2026-12-23: `#[record]` ora si chiama `#[display_row]`, cestino a cascata, `update_many`, tema Aurora e temi Glass. Prima `bc9908d4` del 2026-12-19 (21 commit dal `416d7520` del 2026-12-13, #525-#545: **egui ed eframe 0.38**, server REST `egui_custom_server`, `side_menu_toggle`, `breakdown_bars`, `action_button_selected`, `animations::ripple`, `ReadFilter`, chiavi esterne con `#[references(T)]`) |
-| Base | `egui` / `eframe` 0.37, edizione 2024; gira su Windows, macOS, Linux e WebAssembly |
+| Versione | `0.1.0`, ultimo commit letto `f8818ed3` del 2026-12-29 (62 commit, letti i titoli: crate `egui_custom_backup` per backup e ripristino, app per Android, `KanbanBoard`, zoom delle immagini, PDF di tabelle e dettagli, storia delle operazioni, `page_tabs` e `section_tabs`, tipi `Numeric` e `Percentage`. **Da cambiare nelle app:** `#[backend_sea_orm(..)]` diventa `#[backend(DatabaseBackend::..)]`, con `new(modulo::Entity)` se la tabella comincia con una cifra, come le nostre; il genere del nome sta in `translation_keys!`; `translate_lib_key` riceve `&dyn AnyKey`). Prima `912bb05c` del 2026-12-24 (6 commit, #563-#590: `ReadScope` = righe e campi riservati leggibili per utente nel server REST, `BrowserHistory::typed_page`, tessere di riepilogo con il numero che rotola, letture rifiutate per privilegi senza errori né nuovi tentativi; solo aggiunte). Prima `904c1ed2` del 2026-12-23: `#[record]` ora si chiama `#[display_row]`, cestino a cascata, `update_many`, tema Aurora e temi Glass. Prima `bc9908d4` del 2026-12-19 (21 commit dal `416d7520` del 2026-12-13, #525-#545: **egui ed eframe 0.38**, server REST `egui_custom_server`, `side_menu_toggle`, `breakdown_bars`, `action_button_selected`, `animations::ripple`, `ReadFilter`, chiavi esterne con `#[references(T)]`) |
+| Base | `egui` / `eframe` 0.38, edizione 2024; gira su Windows, macOS, Linux e WebAssembly |
 | Idea | si scrive una `struct` Rust con `#[derive(FieldValues)]` e si ottengono tabella CRUD, form, validazioni, filtri, paginazione e salvataggio |
 | Documenti | indice `docs\README.md`, una pagina per area (elenco sotto); regole della libreria nel suo `CLAUDE.md` |
 
@@ -27,6 +27,7 @@ Stato: **adottata** (decisione **D6** dell'utente, 2026-12-17): la usano il prog
 | `egui_custom` | l'interfaccia: `CustomTable<T>`, `Form<T>`, `Field`, widget, calendari, `ResponsiveGrid`, `Card`, `Fab`, `GlobalPopup`, stile, `EguiStarter` (avvio desktop e web) |
 | `egui_custom_common` | tipi comuni: riflessione dei campi, `Money`, `Picture`, `Color`, traduzioni (i18n), `InMemoryBackend` |
 | `egui_custom_backend` | `Backend<T>`: `JsonBackend`, `DatabaseBackend` (SeaORM), `ApiBackend` (REST), hook, `Registry` |
+| `egui_custom_backup` | backup e ripristino dei dati di un'app: database (feature `sea_orm`) e file JSON insieme; guida `docs\backup.md` |
 | `egui_custom_iam` | utenti, password Argon2id, blocco dopo tentativi errati, recupero password; con `roles` ruoli e privilegi |
 | `egui_custom_macros` | macro: `FieldValues`, `#[enum_value]`, `#[localization_key]`, `#[supported_language]`, `#[backend_api_server]` |
 | `egui_custom_test_runner` | **Collaudo** (programma `collaudo`): esegue e mostra i test dei progetti Rust |
